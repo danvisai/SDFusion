@@ -5,7 +5,7 @@
 
 ## Verdict: PASS (pilot gates, agent-drafted, not owner-signed)
 
-Eval: 2,400 held-out buildings, 12 groups, 35,100 prefixes with a legal swap. Reference baseline is B1 (M1 0.751, M3 0.359);
+Eval: 2,400 held-out buildings, 12 groups, 37,114 prefixes with a legal swap. Reference baseline is B1 (M1 0.751, M3 0.359);
 B0 scored M1 0.665.
 
 | arm | loss | M1 AUC | M2 paired | M3 top-1 of 8 |
@@ -28,7 +28,7 @@ B0 scored M1 0.665.
 
 - The model reads context the baseline cannot. Beating B1 by 0.071 AUC means the placed-block list carries signal
   beyond the candidate's own features plus cheap counts. Per-group M1 for A ranges 0.768 (legacy0) to 0.877
-  (Calgary); every group is above chance and none is below the reference's overall 0.751 by more than 0.01.
+  (Calgary); every group is above the reference baseline's overall 0.751.
 - **The positive-unlabeled loss did nothing useful here.** At theta 0.10 it ties plain BCE (B is 0.005 AUC
   higher, inside what a second seed could move); at theta 0.30 it is worse by 0.035. theta is not measured, so
   this does not say PU is wrong, only that this pilot found no benefit. The arms were reported as sensitivity
