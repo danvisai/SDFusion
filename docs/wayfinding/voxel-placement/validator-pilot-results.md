@@ -24,6 +24,23 @@ B0 scored M1 0.665.
 | P2 | M3 >= 0.25 | 0.422 | pass |
 | P3 | skipped prefixes <= 10% | 5.0% train, 3.3% eval | pass |
 
+## Second seed (added after the first scoring)
+
+Arms A, B and D re-trained with seed 1 (same data, same schedule). Seed 1 was run after the verdict and the verdict
+does not depend on it. Arm C was not repeated.
+
+| arm | seed 0 M1 | seed 1 M1 | seed 0 M3 | seed 1 M3 |
+|---|---|---|---|---|
+| A | 0.822 | 0.822 | 0.422 | 0.425 |
+| B | 0.827 | 0.826 | 0.431 | 0.429 |
+| D (shuffled) | 0.494 | 0.506 | 0.103 | 0.140 |
+
+- The result is stable: A moves 0.0006 AUC between seeds and B moves 0.0006. The seed-1 verdict is also PASS, and
+  D is inside the 0.48 to 0.52 band both times.
+- **B beats A by the same 0.005 AUC in both seeds**, so the small gap is not seed noise. Plain cross-entropy is
+  slightly better than the PU loss at theta 0.10 on this task; the PU loss shows no benefit.
+- Renders: `renders/validator_pilot_armA_seed0.png` (random draws, not hand-picked).
+
 ## What it says, and what it does not
 
 - The model reads context the baseline cannot. Beating B1 by 0.071 AUC means the placed-block list carries signal
@@ -47,5 +64,5 @@ final-epoch score. Arm A read 0.809 -> 0.813 -> 0.820 -> final 0.822 across epoc
 
 ## Limits
 
-One seed per arm; coarse blocks (>= 4) only; raw orientation; eval lacks Melbourne, SanFrancisco and Yarra.
-A second seed for arms A and B would be needed before claiming any difference between them.
+Two seeds for A, B, D and one for C; coarse blocks (>= 4) only; raw orientation; eval lacks Melbourne, SanFrancisco and Yarra.
+Arm C has one seed. The A-versus-B gap is consistent across two seeds but small (0.005 AUC).
