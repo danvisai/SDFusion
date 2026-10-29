@@ -27,6 +27,8 @@ def mask_prefix(prefix, cand, mode):
     separated from it by up to one empty coarse cell)."""
     if mode == "none" or len(prefix) == 0:
         return prefix
+    if mode == "all":                                                   # prefix ablation: no placed blocks at all
+        return prefix[:0]
     p, c = prefix.astype(np.int32), cand.astype(np.int32)
     plo, phi = p[:, :3], p[:, :3] + p[:, 3:4]
     clo, chi = c[:3], c[:3] + c[3]
@@ -44,17 +46,27 @@ def mask_prefix(prefix, cand, mode):
     return prefix[~hit]
 
 
+def height_map(prefix):
+    """[64, 64] float32: per column (x, z) the highest top of any placed block, divided by 64 (0 where empty)."""
+    hm = np.zeros((64, 64), np.float32)
+    for x, y, z, s in prefix.astype(np.int32):
+        np.maximum(hm[x:x + s, z:z + s], y + s, out=hm[x:x + s, z:z + s])
+    return hm / 64.0
+
+
 class Examples(torch.utils.data.Dataset):
     """Examples from a build_dataset.py .npz. `labels` overrides the stored labels (shuffled-label control);
-    `mask` is a contact-ablation mode for the prefix (see mask_prefix)."""
+    `mask` is an ablation mode for the prefix (see mask_prefix). `heightmap` adds the whole prefix's height map
+    as a second footprint channel (prefix ablation P1)."""
 
-    def __init__(self, path, labels=None, mask="none"):
+    def __init__(self, path, labels=None, mask="none", heightmap=False):
         z = np.load(path)
         self.fp, self.pcs, self.offs = z["fp"], z["pcs"], z["offs"]
         self.b, self.k, self.cand, self.pid = z["b"], z["k"], z["cand"], z["pid"]
         self.label = z["label"] if labels is None else labels
         self.group = z["group"]
         self.mask = mask
+        self.heightmap = heightmap
 
     def __len__(self):
         return len(self.b)
@@ -63,7 +75,10 @@ class Examples(torch.utils.data.Dataset):
         b, k = int(self.b[i]), int(self.k[i])
         start = int(self.offs[b])
         prefix = self.pcs[max(start, start + k - MAX_PREFIX):start + k]
-        return self.fp[b], mask_prefix(prefix, self.cand[i], self.mask), self.cand[i], int(self.label[i])
+        fp = self.fp[b]
+        if self.heightmap:
+            fp = np.stack([fp.astype(np.float32), height_map(self.pcs[start:start + k])])
+        return fp, mask_prefix(prefix, self.cand[i], self.mask), self.cand[i], int(self.label[i])
 
 
 def collate(batch):
@@ -85,10 +100,10 @@ def collate(batch):
 
 
 class Validator(nn.Module):
-    def __init__(self, d=128, layers=4, heads=4):
+    def __init__(self, d=128, layers=4, heads=4, fp_channels=1):
         super().__init__()
         self.fp_conv = nn.Sequential(                       # 64x64 footprint -> 8x8 tokens
-            nn.Conv2d(1, 32, 4, 2, 1), nn.GELU(), nn.Conv2d(32, 64, 4, 2, 1), nn.GELU(),
+            nn.Conv2d(fp_channels, 32, 4, 2, 1), nn.GELU(), nn.Conv2d(32, 64, 4, 2, 1), nn.GELU(),
             nn.Conv2d(64, d, 4, 2, 1))
         self.fp_pos = nn.Parameter(torch.randn(64, d) * 0.02)
         self.block_in = nn.Linear(40, d)                    # centre/size + Fourier features of the centre
@@ -111,7 +126,7 @@ class Validator(nn.Module):
 
     def forward(self, fp, blocks, pad, is_cand):
         n = fp.shape[0]
-        f = self.fp_conv(fp.unsqueeze(1)).flatten(2).transpose(1, 2) + self.fp_pos + self.type_emb.weight[0]
+        f = self.fp_conv(fp.unsqueeze(1) if fp.dim() == 3 else fp).flatten(2).transpose(1, 2) + self.fp_pos + self.type_emb.weight[0]
         tokens = torch.cat([self.cls.expand(n, -1, -1), f, self.block_tokens(blocks, is_cand)], 1)
         mask = torch.cat([torch.zeros(n, 1 + f.shape[1], dtype=torch.bool, device=pad.device), pad], 1)
         out = self.encoder(tokens, src_key_padding_mask=mask)

@@ -45,7 +45,8 @@ def main():
     ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--seed", type=int, default=0)
-    ap.add_argument("--mask", default="none", choices=["none", "face", "near"], help="contact ablation (prefix)")
+    ap.add_argument("--mask", default="none", choices=["none", "face", "near", "all"], help="prefix ablation")
+    ap.add_argument("--heightmap", action="store_true", help="add the prefix height map as a footprint channel")
     ap.add_argument("--max-train", type=int, default=0, help="smoke runs only")
     a = ap.parse_args()
     arm = ARMS[a.arm]
@@ -56,15 +57,15 @@ def main():
     device = "cuda"
 
     data = Path(a.data)
-    train = V.Examples(data / "train.npz", mask=a.mask)
+    train = V.Examples(data / "train.npz", mask=a.mask, heightmap=a.heightmap)
     if arm["shuffle"]:
         train.label = rng.permutation(train.label)
     if a.max_train:
         keep = rng.permutation(len(train))[:a.max_train]
         train = torch.utils.data.Subset(train, keep)
-    ev = V.Examples(data / "eval.npz", mask=a.mask)
+    ev = V.Examples(data / "eval.npz", mask=a.mask, heightmap=a.heightmap)
 
-    model = V.Validator().to(device)
+    model = V.Validator(fp_channels=2 if a.heightmap else 1).to(device)
     opt = torch.optim.AdamW(model.parameters(), lr=a.lr, weight_decay=0.01)
     dl = torch.utils.data.DataLoader(train, batch_size=a.batch, shuffle=True, drop_last=True, num_workers=6,
                                      collate_fn=V.collate, persistent_workers=True)
@@ -96,7 +97,7 @@ def main():
     np.save(out / "eval_scores.npy", scores)
     grp = {int(p): int(ev.group[b]) for p, b in zip(ev.pid, ev.b)}
     m = pilot_metrics(ev.pid, ev.label, scores, group_of_pid=grp.get)
-    res = dict(arm=a.arm, mask=a.mask, **arm, epochs=a.epochs, batch=a.batch, lr=a.lr, seed=a.seed, steps=total,
+    res = dict(arm=a.arm, mask=a.mask, heightmap=a.heightmap, **arm, epochs=a.epochs, batch=a.batch, lr=a.lr, seed=a.seed, steps=total,
                train_seconds=time.time() - t0, train_log=log, eval=m)
     (out / "result.json").write_text(json.dumps(res, indent=1))
     print(json.dumps({k: m[k] for k in ("n_prefixes", "M1_auc", "M2_paired_acc", "M3_top1_of_8")}), flush=True)

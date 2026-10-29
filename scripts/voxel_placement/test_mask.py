@@ -38,6 +38,17 @@ class MaskTest(unittest.TestCase):
         kept = self.kept("near")
         self.assertEqual(kept, {(40, 0, 40, 8)})
 
+    def test_all_removes_every_block(self):
+        self.assertEqual(len(V.mask_prefix(PREFIX, CAND, "all")), 0)
+
+    def test_height_map_is_the_highest_top_per_column(self):
+        hm = V.height_map(np.array([[0, 0, 0, 8], [0, 8, 0, 4], [16, 0, 16, 4]], np.int16))
+        self.assertEqual(hm.shape, (64, 64))
+        self.assertAlmostEqual(float(hm[0, 0]), 12 / 64)          # a 4-block stacked on an 8-block
+        self.assertAlmostEqual(float(hm[5, 5]), 8 / 64)
+        self.assertAlmostEqual(float(hm[17, 17]), 4 / 64)
+        self.assertEqual(float(hm[40, 40]), 0.0)
+
     def test_empty_prefix_and_bad_mode(self):
         self.assertEqual(len(V.mask_prefix(PREFIX[:0], CAND, "near")), 0)
         with self.assertRaises(ValueError):
