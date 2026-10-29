@@ -28,8 +28,8 @@ Raw: `contact-ablation/P0_*.json`, `P1_*.json`. Same eval (37,114 prefixes), arm
 | P1 to X2: add the block layout away from the candidate | +0.011 |
 | X2 to full: add the candidate's immediate neighbours | +0.023 |
 
-- The footprint shape and the candidate alone already give 0.733, above B0's 0.665 and about B1's level of 0.751
-  minus 0.018. So the model's score is about a third footprint and candidate.
+- The footprint shape and the candidate alone give 0.733: above B0's 0.665 and 0.018 below B1's 0.751. That is
+  43% of the model's gain over B0, reached with no placed blocks at all.
 - Knowing roughly where and how high the prefix stands adds a further 0.056 and gets to 0.789, which is 96% of the
   way from P0 to X2 and 79% of the full model's gain.
 - The detailed arrangement of placed blocks and their immediate neighbours account for the last 0.034
