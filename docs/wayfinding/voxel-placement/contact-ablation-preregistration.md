@@ -53,3 +53,10 @@ Read on X2 (primary); X1 and T reported alongside.
 - A swap and a real piece differ in more than contact (size, height, position). This arm isolates contact only
   from the prefix side.
 - One seed, coarse blocks, raw orientation. Nothing here measures human agreement.
+
+## Clarification before any training (2026-10-29)
+
+"Intersects the candidate's box grown by 4 voxels" means **closed** boxes: a prefix block whose gap to the candidate
+is at most 4 voxels (up to one empty coarse cell) is removed, in addition to face, edge and corner contacts. With
+4-aligned blocks, an open test would have removed nothing beyond edge and corner contacts, defeating the arm. Found
+by a unit test of the mask (`test_mask.py`) before any model was trained.

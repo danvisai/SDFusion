@@ -17,15 +17,44 @@ MAX_PREFIX = 512
 SIZE_IDS = {4: 0, 8: 1, 16: 2, 32: 3}
 
 
-class Examples(torch.utils.data.Dataset):
-    """Examples from a build_dataset.py .npz. `labels` overrides the stored labels (shuffled-label control)."""
+NEAR = 4          # voxels: the "near" mask grows the candidate box by one coarse cell
 
-    def __init__(self, path, labels=None):
+
+def mask_prefix(prefix, cand, mode):
+    """Contact ablation (docs/wayfinding/voxel-placement/contact-ablation-preregistration.md): drop the prefix
+    blocks that touch the candidate. "face": positive-area face contact (6 faces). "near": the prefix box
+    meets the candidate box grown by NEAR voxels on every side (face, edge and corner neighbours, and blocks
+    separated from it by up to one empty coarse cell)."""
+    if mode == "none" or len(prefix) == 0:
+        return prefix
+    p, c = prefix.astype(np.int32), cand.astype(np.int32)
+    plo, phi = p[:, :3], p[:, :3] + p[:, 3:4]
+    clo, chi = c[:3], c[:3] + c[3]
+    if mode == "near":
+        hit = np.all((plo <= chi + NEAR) & (phi >= clo - NEAR), axis=1)      # closed boxes: a gap of one coarse cell counts
+    elif mode == "face":
+        overlap = np.minimum(phi, chi) - np.maximum(plo, clo)           # [n, 3], > 0 means the extents overlap
+        abut = (phi == clo) | (chi == plo)                              # [n, 3], boxes meet along this axis
+        hit = np.zeros(len(p), bool)
+        for a in range(3):
+            others = [i for i in range(3) if i != a]
+            hit |= abut[:, a] & (overlap[:, others] > 0).all(axis=1)
+    else:
+        raise ValueError(mode)
+    return prefix[~hit]
+
+
+class Examples(torch.utils.data.Dataset):
+    """Examples from a build_dataset.py .npz. `labels` overrides the stored labels (shuffled-label control);
+    `mask` is a contact-ablation mode for the prefix (see mask_prefix)."""
+
+    def __init__(self, path, labels=None, mask="none"):
         z = np.load(path)
         self.fp, self.pcs, self.offs = z["fp"], z["pcs"], z["offs"]
         self.b, self.k, self.cand, self.pid = z["b"], z["k"], z["cand"], z["pid"]
         self.label = z["label"] if labels is None else labels
         self.group = z["group"]
+        self.mask = mask
 
     def __len__(self):
         return len(self.b)
@@ -34,7 +63,7 @@ class Examples(torch.utils.data.Dataset):
         b, k = int(self.b[i]), int(self.k[i])
         start = int(self.offs[b])
         prefix = self.pcs[max(start, start + k - MAX_PREFIX):start + k]
-        return self.fp[b], prefix, self.cand[i], int(self.label[i])
+        return self.fp[b], mask_prefix(prefix, self.cand[i], self.mask), self.cand[i], int(self.label[i])
 
 
 def collate(batch):
