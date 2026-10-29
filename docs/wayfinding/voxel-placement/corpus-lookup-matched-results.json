@@ -1,0 +1,43 @@
+{
+ "n_prefixes": 20000,
+ "K": 50,
+ "F1_fraction_containing": {
+  "M1_auc": 0.50256349125,
+  "M2_paired_acc": 0.515225
+ },
+ "F2_max_coverage": {
+  "M1_auc": 0.5013219025,
+  "M2_paired_acc": 0.50325
+ },
+ "V_score": {
+  "M1_auc": 0.49977013875,
+  "M2_paired_acc": 0.491125
+ },
+ "F1_times_Vaccept": {
+  "M1_auc": 0.502520135,
+  "M2_paired_acc": 0.51515
+ },
+ "model_armA": {
+  "M1_auc": 0.82254103,
+  "M2_paired_acc": 0.809925
+ },
+ "spearman_model_vs": {
+  "F1_fraction_containing": -0.0004662151468840808,
+  "F2_max_coverage": -0.00010602724205603069,
+  "V_score": -0.017866320319009046
+ },
+ "acceptance": {
+  "V_accept": {
+   "real": 0.99545,
+   "swap": 0.9954
+  },
+  "F1_gt0": {
+   "real": 0.6415,
+   "swap": 0.63785
+  },
+  "C_accept": {
+   "real": 0.6408,
+   "swap": 0.6373
+  }
+ }
+}
