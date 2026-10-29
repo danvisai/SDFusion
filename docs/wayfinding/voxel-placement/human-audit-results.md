@@ -8,7 +8,20 @@ pilot arm A, seed 0. One rater (the owner). Answers and keys: `audit-answers/`.*
 57 of 60 answered, every one "yes", including swaps the model scored lowest. Read as a finding: swapped pieces are
 legal small edits a person counts as still-a-building, so the pilot's negatives are mostly valid in this sample.
 
-## Round 2 (forced choice, 60 random pairs): FAIL by the pre-registered rule
+## Correction (rater's statement, after scoring): round 2 is void as evidence
+
+The rater reports that every option felt right and they clicked at random. So H1 = 0.44 is a coin flip, not a
+measurement of human perception, and H3 only compares the model with random clicks. The mechanical verdict below
+is kept because it was pre-registered, but **it must not be read as "a person cannot tell real from swapped" or as
+evidence about the model**. Reading it that way (as an earlier version of this file did) was wrong.
+
+The rater's diagnosis of the design: one coarse block placed anywhere in a partly built building is still a
+plausible architectural edit, so a one-block question carries no judgeable signal for a person, and the task was
+neither simple nor detailed enough to answer. Rounds 1 and 2 together show the single-block unit is the problem.
+The pilot's human-agreement question is therefore still open, and needs a unit of judgement a person can
+actually discriminate (several placements, or a whole partial building), not one block.
+
+## Round 2 (forced choice, 60 random pairs): mechanical FAIL, void as evidence
 
 | | value | 95% interval |
 |---|---|---|
@@ -17,29 +30,20 @@ legal small edits a person counts as still-a-building, so the pilot's negatives 
 | H3 human-model agreement (decided pairs) | **0.345** | 0.224 to 0.474 |
 | can't-tell share | 0.083 | |
 
-Verdict: **FAIL** (H1 < 0.55): a person could not recover the real next piece from a swapped one, so the
-pilot's model separation is **not confirmed as something a person can see**.
+Mechanical verdict: **FAIL** (H1 < 0.55). Void as evidence: see the correction above.
 
 Pair outcomes (human pick / model pick): human real+model real 15, human swap+model real 27, human real+model swap 9,
 human swap+model swap 4, human can't tell 5 (all pairs the model got right).
 
 ## What this does and does not say
 
-- A person at chance (0.44, interval covers 0.5) is consistent with swaps being plausible alternatives. The model
-  is at 0.78 on the same pairs. So whatever the model separates, it is not what this rater judged by eye from renders.
-- The model is not shown to be wrong: real-vs-swap is a proxy and a swap can be as good as the real step. But the
-  pilot's PASS (M1 0.822) now rests on a signal humans do not reproduce. It may be genuine corpus statistics a
-  person cannot see, or a shortcut. These renders cannot tell which.
-- Agreement below 0.5 (0.345) is not established as anti-correlation: the interval (0.22 to 0.47) is wide and mostly
-  below 0.5, but n = 55 decided pairs from one rater.
-- Exploratory, not pre-registered: candidate size does not explain it. The real piece is the same size as the swap in
-  45 of 55 decided pairs, and human accuracy there was 0.47 vs the model's 0.78.
-- Limits: one rater, 60 pairs, coarse 4+ voxel blocks, renders not an interactive viewer, the pink block's meaning
-  depends on the rater's reading of the prefix. The rater's yes/no answers and pair picks are not blind to the
-  fact that one option is real.
+- Nothing about human agreement with the validator: the rater did not discriminate, so there is no human signal to
+  compare against. The model's 0.78 on these pairs is just the pilot's M2 on a random subset.
+- The pilot's result stands as it was: separation of real from swapped steps, with no human confirmation.
+- Round 1's all-yes is the informative part: single-block swaps look fine to a person.
 
 ## Consequence for the route
 
-The pilot passing does not by itself support using the validator as a placement reward: its agreement with this
-human judge is not shown and the point estimate is below chance. Before relying on it, either collect more raters
-and pairs, or test whether the model's separation survives controls that remove corpus-statistics shortcuts.
+A human audit at the level of one block cannot work. The next audit should judge whole partial buildings or short
+runs of placements (the unit #192 actually describes: stacks the judge accepted), with a question simple enough to
+answer and detail enough to see. Not yet designed or pre-registered.
