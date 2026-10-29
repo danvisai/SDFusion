@@ -50,3 +50,47 @@ model does, and does the model's score track it?
   variant is a follow-up, not part of this check.
 - Coarse blocks only, raw orientation (8 symmetries about the vertical axis only).
 - Passing this does not show human agreement. It replaces a human judge with a data-side definition of validity.
+
+## Amendment (2026-10-29, after the first result, before any matched score): footprint-matched variants
+
+First result (`corpus-lookup-results.md`): unconstrained containment is uninformative (AUC 0.50; 99.8% of states
+fit somewhere). Two variants, both defined here before they are computed.
+
+**Matching.** For each eval prefix, take its footprint reduced to 16x16 (any height). Against every train building
+under each of the 8 symmetries (footprints transform with the building), compute footprint IoU, keep each
+building's best symmetry, and take the **K = 50 best-matching buildings**. Both candidates of a prefix share the
+same matched set. K is fixed a priori.
+
+**F: footprint-matched containment.** F1 = fraction of the K matched buildings (at their matched symmetry) that
+fully contain the state; F2 = max coverage over the K.
+
+**V: a volume band, not a single ratio.** A state's volume is a lower bound on the building's final volume, and a
+valid building can be denser on top, so no lower limit and no "expected volume at this progress" is imposed.
+The accepted range is the **empirical range of final volumes of the K matched buildings: [p5, p95]**. A state is
+accepted if its volume is at most the p95 (more can still be added up to the band; the lower end cannot reject a
+partial state). V-score = (p95 - volume) / p95, V-accept = volume <= p95.
+
+**C (combined).** C-accept = F1 > 0 and V-accept.
+
+### Metrics
+
+- Pooled AUC and paired accuracy (ties half) of real vs first swap for F1, F2, V-score, and AUC for F1 x V-accept.
+- Model (arm A, seed 0) AUC on the same states; Spearman of the model's score with F1, F2, V-score.
+- **Real-state acceptance**: share of *real* states with V-accept, with F1 > 0, and C-accept. The band is judged
+  usable only if real acceptance is at least **0.90** for V-accept; below that the band is too tight and says
+  nothing. F1 > 0 acceptance of real states is reported, not gated (a finite corpus has false negatives).
+- Swap acceptance rates for the same three.
+
+### Readings (descriptive)
+
+- **Matched lookup explains the model**: best matched-lookup AUC >= model AUC - 0.03 and Spearman >= 0.5.
+- **Model goes beyond matched lookup**: model AUC - best matched-lookup AUC >= 0.05.
+- **Uninformative**: best matched-lookup AUC < 0.55.
+- Otherwise mixed.
+
+### Limits
+
+- A swap's block is often small, so V-score may separate real from swap by candidate size alone. Candidate size is
+  already a feature in the pilot's baseline B0 (AUC 0.665), so V's AUC is compared with that, not with chance.
+- K = 50, [p5, p95] and the 16x16 footprint are untuned choices. No variant is picked after seeing results.
+- Still coarse blocks, vertical-axis symmetries only, and no human agreement.
