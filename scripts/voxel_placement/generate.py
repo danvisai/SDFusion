@@ -1,0 +1,144 @@
+"""Generator test (#186): best-of-N block placement against the frozen validator.
+Pre-registration: docs/wayfinding/voxel-placement/generator-test-preregistration.md
+
+One arm per process (N proposals per step; N = 1 is the random-legal control). Writes, per footprint, the placed
+block list and the validator score of each placement. Also scores the real buildings' own placements (--real).
+
+Run: ./venv/bin/python scripts/voxel_placement/generate.py --data <dir> --model <model.pt> --n 64 --out <dir>
+"""
+from __future__ import annotations
+
+import argparse
+import pickle
+import sys
+import time
+from pathlib import Path
+
+import numpy as np
+import torch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.voxel_placement import legal_mask as L  # noqa: E402
+from scripts.voxel_placement import validator as V  # noqa: E402
+
+PER_GROUP, MAX_STEPS, CHUNK = 25, 800, 256
+
+
+def pick_footprints(ev, seed=0):
+    rng = np.random.default_rng(seed)
+    out = []
+    for g in np.unique(ev["group"]):
+        out += list(rng.choice(np.nonzero(ev["group"] == g)[0], PER_GROUP, replace=False))
+    return np.array(sorted(out))
+
+
+def real_pieces(ev, b):
+    return ev["pcs"][int(ev["offs"][b]):int(ev["offs"][b + 1])]
+
+
+@torch.no_grad()
+def score(model, fp, prefix, cands, dev="cuda", amp=True):
+    """Validator logit of each candidate against one shared prefix (last 512 blocks, as in training).
+
+    Builds the batch directly instead of through V.collate (the candidates share the prefix, so there is no
+    padding); test_generate.py checks it matches the collate path."""
+    prefix = torch.from_numpy(np.ascontiguousarray(prefix[-V.MAX_PREFIX:])).to(dev, torch.float32)
+    fp_t = torch.from_numpy(fp).to(dev, torch.float32)
+    out = []
+    for s in range(0, len(cands), CHUNK):
+        c = torch.from_numpy(np.ascontiguousarray(cands[s:s + CHUNK])).to(dev, torch.float32)
+        n = len(c)
+        blocks = torch.cat([prefix.expand(n, -1, -1), c[:, None, :]], 1)
+        pad = torch.zeros(n, blocks.shape[1], dtype=torch.bool, device=dev)
+        is_cand = torch.zeros_like(pad)
+        is_cand[:, -1] = True
+        with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
+            z = model(fp_t.expand(n, -1, -1), blocks, pad, is_cand)
+        out.append(z.float().cpu().numpy())
+    return np.concatenate(out)
+
+
+@torch.no_grad()
+def score_real(model, fp, pieces, dev="cuda"):
+    """Score each real piece against the real prefix before it (the stored order is a random legal order)."""
+    out = []
+    for s in range(0, len(pieces), CHUNK):
+        batch = [(fp, pieces[max(0, t - V.MAX_PREFIX):t], pieces[t], 0) for t in range(s, min(len(pieces), s + CHUNK))]
+        fp_, blocks, pad, is_cand, _ = V.collate(batch)
+        with torch.autocast("cuda", dtype=torch.bfloat16):
+            z = model(fp_.to(dev), blocks.to(dev), pad.to(dev), is_cand.to(dev))
+        out.append(z.float().cpu().numpy())
+    return np.concatenate(out)
+
+
+def generate(model, fp, budget, size_p, n, rng):
+    """Place blocks until the coarse volume reaches `budget` cells, nothing is legal, or MAX_STEPS."""
+    fcells = L.footprint_cells(fp)
+    occ = np.zeros((L.GC,) * 3, bool)
+    blocks = np.zeros((MAX_STEPS, 4), np.int16)
+    scores, vol, t = [], 0, 0
+    while vol < budget and t < MAX_STEPS:
+        pos = L.legal_positions(fcells, occ)
+        avail = [s for s in L.SIZES if len(pos[s])]
+        if not avail:
+            break
+        p = np.array([size_p[s] for s in avail])
+        sizes = rng.choice(avail, size=n, p=p / p.sum())
+        cands = np.zeros((n, 4), np.int16)
+        cells = np.zeros((n, 3), np.int64)
+        for s in avail:
+            m = sizes == s
+            if m.any():
+                cells[m] = pos[s][rng.integers(0, len(pos[s]), m.sum())]
+        cands[:, :3] = cells * 4
+        cands[:, 3] = sizes * 4
+        sc = score(model, fp, blocks[:t], cands)
+        best = int(np.argmax(sc))                              # n = 1 is the random control; ties go to the first
+        i, j, k = (int(v) for v in cells[best])
+        s = int(sizes[best])
+        occ[i:i + s, j:j + s, k:k + s] = True
+        blocks[t] = cands[best]
+        scores.append(float(sc[best]))
+        vol += s ** 3
+        t += 1
+    return blocks[:t].copy(), np.array(scores), vol >= budget
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--data", required=True)
+    ap.add_argument("--model", required=True)
+    ap.add_argument("--n", type=int, required=True, help="proposals per step; 0 = score the real placements only")
+    ap.add_argument("--out", required=True)
+    ap.add_argument("--limit", type=int, default=0, help="smoke runs only")
+    a = ap.parse_args()
+    dev = "cuda"
+    ev = dict(np.load(Path(a.data) / "eval.npz"))
+    train_sizes = np.load(Path(a.data) / "train.npz")["pcs"][:, 3]
+    size_p = {s: float((train_sizes == s * 4).mean()) for s in L.SIZES}
+    print("proposal size shares (cells):", size_p, flush=True)
+    model = V.Validator().to(dev)
+    model.load_state_dict(torch.load(a.model, map_location=dev))
+    model.eval()
+    chosen = pick_footprints(ev)[:a.limit or None]
+    out = Path(a.out)
+    out.mkdir(parents=True, exist_ok=True)
+    rows, t0 = [], time.time()
+    for n_done, b in enumerate(chosen):
+        fp, real = ev["fp"][b], real_pieces(ev, int(b))
+        row = dict(building=int(b), group=int(ev["group"][b]), real=real,
+                   budget=int(((real[:, 3] // 4).astype(np.int64) ** 3).sum()))
+        if a.n == 0:
+            row["scores"] = score_real(model, fp, real)
+        else:
+            rng = np.random.default_rng(1000003 * a.n + int(b))
+            row["blocks"], row["scores"], row["complete"] = generate(model, fp, row["budget"], size_p, a.n, rng)
+        rows.append(row)
+        if (n_done + 1) % 10 == 0:
+            print(f"[N={a.n}] {n_done + 1}/{len(chosen)} {time.time() - t0:.0f}s", flush=True)
+    pickle.dump(dict(n=a.n, rows=rows, size_p=size_p), open(out / f"gen_N{a.n}.pkl", "wb"))
+    print("done", time.time() - t0, flush=True)
+
+
+if __name__ == "__main__":
+    main()

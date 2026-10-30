@@ -1,0 +1,50 @@
+"""Vectorised legal-move mask for the placement game (#186 generator test).
+
+Same rules as geometry.legal, on the 16^3 grid of 4-voxel cells (blocks are >= 4 and aligned, so every block is a
+whole number of cells): inside the footprint, no overlap, supported by ground, a block below, or a lateral face
+neighbour. Checked against geometry.legal by test_legal_mask.py.
+"""
+from __future__ import annotations
+
+import numpy as np
+
+GC = 16                       # cells per axis
+SIZES = (1, 2, 4, 8)          # block sizes in cells (4, 8, 16, 32 voxels)
+
+
+def footprint_cells(fp):
+    """[64, 64] voxel footprint -> [16, 16] cells that are entirely inside it (the only cells a block may use)."""
+    return fp.reshape(GC, 4, GC, 4).all(axis=(1, 3))
+
+
+def _sat3(occ):
+    s = np.zeros((GC + 1,) * 3, np.int32)
+    s[1:, 1:, 1:] = occ.astype(np.int32).cumsum(0).cumsum(1).cumsum(2)
+    return s
+
+
+def _box(s, x0, x1, y0, y1, z0, z1):
+    return (s[x1, y1, z1] - s[x0, y1, z1] - s[x1, y0, z1] - s[x1, y1, z0]
+            + s[x0, y0, z1] + s[x0, y1, z0] + s[x1, y0, z0] - s[x0, y0, z0])
+
+
+def legal_positions(fcells, occ):
+    """{size_in_cells: int array [n, 3] of (i, j, k) cell positions}, aligned to the size, that are legal."""
+    s3 = _sat3(occ)
+    s2 = np.zeros((GC + 1, GC + 1), np.int32)
+    s2[1:, 1:] = fcells.astype(np.int32).cumsum(0).cumsum(1)
+    out = {}
+    for s in SIZES:
+        n = GC // s
+        g = np.arange(n) * s
+        I, J, K = np.meshgrid(g, g, g, indexing="ij")
+        inside = (s2[I + s, K + s] - s2[I, K + s] - s2[I + s, K] + s2[I, K]) == s * s
+        free = _box(s3, I, I + s, J, J + s, K, K + s) == 0
+        below = (J > 0) & (_box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s) > 0)
+        left = (I > 0) & (_box(s3, np.maximum(I - 1, 0), I, J, J + s, K, K + s) > 0)
+        right = (I + s < GC) & (_box(s3, I + s, np.minimum(I + s + 1, GC), J, J + s, K, K + s) > 0)
+        back = (K > 0) & (_box(s3, I, I + s, J, J + s, np.maximum(K - 1, 0), K) > 0)
+        front = (K + s < GC) & (_box(s3, I, I + s, J, J + s, K + s, np.minimum(K + s + 1, GC)) > 0)
+        ok = inside & free & ((J == 0) | below | left | right | back | front)
+        out[s] = np.stack([I[ok], J[ok], K[ok]], axis=1)
+    return out
