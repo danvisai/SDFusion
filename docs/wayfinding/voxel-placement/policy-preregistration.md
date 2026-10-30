@@ -72,4 +72,18 @@ Verdicts: **POLICY FAILS** if G1 fails (nothing else is read). **PROPOSALS NOT F
 
 ## Record of changes before the first scoring
 
-(none yet)
+Made 2026-10-30, before any policy training or generation. No policy had been trained.
+
+- **Negatives per state: 15, not 63.** A 16-way list keeps one training pass near 4x the validator pilot's cost.
+  Each epoch draws 8 random states per train building (192,000 states), uniform over the build steps, 32 states per
+  batch. Proposal sampling is unchanged: softmax over a uniform subsample of up to 512 legal candidates. (Training on
+  uniform negatives makes the logit a density ratio, so sampling from the softmax over uniform candidates recovers the
+  real-block distribution whatever the subsample size.)
+- **Only states whose real next block is legal under the area rule are used**, in training and eval. 28.7% of eval
+  next blocks are not (the real sequences were built under the pilot rule, with lateral support). This is a selection
+  effect and is reported, not corrected.
+- **Eval set.** 4,000 random held-out real next blocks (seed 0); 2,851 are area-legal. Each is ranked among the real
+  block plus up to 511 uniform legal alternatives (mean set size 116.6).
+- **Random-legal baseline, computed before training** (`vp_data/policy/baseline.json`): top-5 accuracy **0.0586**,
+  top-1 accuracy 0.0117. So G1 needs top-5 >= 0.176.
+- V512 is rerun (area rule, N=512, validator logit only), since no such arm exists yet.

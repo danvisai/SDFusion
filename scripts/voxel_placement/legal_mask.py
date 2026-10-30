@@ -58,3 +58,17 @@ def legal_positions(fcells, occ, rule="pilot"):
             raise ValueError(rule)
         out[s] = np.stack([I[ok], J[ok], K[ok]], axis=1)
     return out
+
+
+def candidate_blocks(pos):
+    """legal_positions output -> one [m, 4] int16 array of (x, y, z, size) blocks in voxels, all sizes together."""
+    parts = [np.concatenate([pos[s] * 4, np.full((len(pos[s]), 1), s * 4)], axis=1) for s in SIZES if len(pos[s])]
+    return np.concatenate(parts).astype(np.int16) if parts else np.zeros((0, 4), np.int16)
+
+
+def occupancy(pieces):
+    """Placed blocks (x, y, z, size in voxels, 4-aligned) -> [16, 16, 16] cell occupancy."""
+    occ = np.zeros((GC,) * 3, bool)
+    for x, y, z, s in (np.asarray(pieces, np.int64) // 4):
+        occ[x:x + s, y:y + s, z:z + s] = True
+    return occ
