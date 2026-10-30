@@ -25,10 +25,13 @@ PER_GROUP, MAX_STEPS, CHUNK = 25, 800, 256
 
 
 def pick_footprints(ev, seed=0):
+    """25 random eval buildings per group, among those with at least one coarse piece (65 of 2,400 have none, so
+    they have no volume budget and no real reference)."""
     rng = np.random.default_rng(seed)
+    has_pieces = np.diff(ev["offs"]) > 0
     out = []
     for g in np.unique(ev["group"]):
-        out += list(rng.choice(np.nonzero(ev["group"] == g)[0], PER_GROUP, replace=False))
+        out += list(rng.choice(np.nonzero((ev["group"] == g) & has_pieces)[0], PER_GROUP, replace=False))
     return np.array(sorted(out))
 
 

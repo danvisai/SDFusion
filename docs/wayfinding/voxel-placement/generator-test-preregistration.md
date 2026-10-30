@@ -82,3 +82,12 @@ of cases by outcome; uniform random draws, seed 0.
 - Coarse blocks only (size >= 4), raw orientation, one generation per footprint, one seed. 300 buildings give wide
   KS intervals (about +-0.08 at 95% on a KS value near 0.3); differences below 0.1 are not interpreted.
 - No human judgement is involved; whether generated buildings look right to a person is a separate audit.
+
+## Record of changes before any result was read
+
+- Footprint draw: the first launch crashed on an eval building with no coarse pieces (65 of 2,400 eval buildings
+  have none; 8 of the 300 first drawn). Such a building has no volume budget and no real reference, so the 25 per
+  group are now drawn at random (seed 0) only among buildings with at least one coarse piece. All five arms were
+  killed and relaunched; no output of the first launch was read.
+- Implementation detail not specified above: generation stops on the first block that takes the volume to the
+  budget or beyond, so a generated building may exceed its budget by at most the last block.
