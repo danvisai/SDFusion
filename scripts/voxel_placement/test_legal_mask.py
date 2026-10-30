@@ -32,7 +32,58 @@ def random_state(rng, fp, steps):
     return occ
 
 
+def legal_area_reference(fp, occ, piece):
+    """Independent voxel-level implementation of the support-area rule (not sharing code with legal_mask)."""
+    x, y, z, s = piece
+    if min(x, y, z) < 0 or max(x, y, z) + s > 64 or not fp[x:x + s, z:z + s].all() or occ[x:x + s, y:y + s, z:z + s].any():
+        return False
+    if y == 0:
+        return True
+    return 2 * int(occ[x:x + s, y - 1, z:z + s].sum()) >= s * s
+
+
+def random_state_area(rng, fp, steps):
+    occ = np.zeros((64, 64, 64), bool)
+    for _ in range(steps):
+        s = rng.choice((4, 8, 16, 32))
+        x, y, z = (rng.randrange(0, 64 - s + 1, s) for _ in range(3))
+        if legal_area_reference(fp, occ, (x, y, z, s)):
+            occ[x:x + s, y:y + s, z:z + s] = True
+    return occ
+
+
 class MaskTest(unittest.TestCase):
+    def test_area_rule_agrees_with_independent_reference(self):
+        rng = random.Random(1)
+        queries = disagreements = legal_seen = 0
+        for _ in range(40):
+            fp = random_footprint(rng)
+            occ = random_state_area(rng, fp, rng.choice((0, 30, 300, 3000)))
+            cells = occ.reshape(16, 4, 16, 4, 16, 4).any(axis=(1, 3, 5))
+            pos = L.legal_positions(L.footprint_cells(fp), cells, rule="area")
+            legal_set = {(s, *map(int, p)) for s, ps in pos.items() for p in ps}
+            for s in L.SIZES:
+                n = 16 // s
+                for i in range(n):
+                    for j in range(n):
+                        for k in range(n):
+                            ref = legal_area_reference(fp, occ, (i * s * 4, j * s * 4, k * s * 4, s * 4))
+                            queries += 1
+                            legal_seen += ref
+                            disagreements += ref != ((s, i * s, j * s, k * s) in legal_set)
+        self.assertEqual(disagreements, 0, f"{disagreements} of {queries} queries disagree")
+        self.assertGreater(legal_seen, 200)
+        print(f"area rule: {queries} queries, {legal_seen} legal, 0 disagreements")
+
+    def test_area_rule_forbids_a_cantilever_that_the_pilot_rule_allows(self):
+        fp = np.ones((64, 64), bool)
+        occ = np.zeros((16, 16, 16), bool)
+        occ[0, 0:4, 0] = True                       # a one-cell column, 4 cells high
+        pilot = {tuple(p) for p in L.legal_positions(L.footprint_cells(fp), occ, "pilot")[1]}
+        area = {tuple(p) for p in L.legal_positions(L.footprint_cells(fp), occ, "area")[1]}
+        self.assertIn((1, 3, 0), pilot)             # beside the column's top: laterally supported
+        self.assertNotIn((1, 3, 0), area)           # nothing below it
+        self.assertIn((0, 4, 0), area)              # on top of the column: fully supported below
     def test_mask_agrees_with_geometry_legal(self):
         rng = random.Random(0)
         queries = disagreements = 0

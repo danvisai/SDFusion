@@ -9,6 +9,7 @@ Run: ./venv/bin/python scripts/voxel_placement/generate.py --data <dir> --model 
 from __future__ import annotations
 
 import argparse
+import json
 import pickle
 import sys
 import time
@@ -74,14 +75,32 @@ def score_real(model, fp, pieces, dev="cuda"):
     return np.concatenate(out)
 
 
-def generate(model, fp, budget, size_p, n, rng):
-    """Place blocks until the coarse volume reaches `budget` cells, nothing is legal, or MAX_STEPS."""
+def candidate_penalty(nov, occ_t, fc_t, cells, sizes, mu, sd, dev="cuda"):
+    """Novelty penalty in sd units of each candidate's resulting state (occupancy after placing it)."""
+    ar = torch.arange(L.GC, device=dev)
+    c = torch.from_numpy(cells).to(dev)
+    sz = torch.from_numpy(sizes.astype(np.int64)).to(dev)
+    i, j, k, w = (c[:, 0, None, None, None], c[:, 1, None, None, None], c[:, 2, None, None, None], sz[:, None, None, None])
+    X, Y, Z = ar[None, :, None, None], ar[None, None, :, None], ar[None, None, None, :]
+    placed = (X >= i) & (X < i + w) & (Y >= j) & (Y < j + w) & (Z >= k) & (Z < k + w)
+    with torch.no_grad():
+        err = nov.err(occ_t[None] | placed, fc_t[None].expand(len(sz), -1, -1))
+    return ((err - mu) / sd).clamp(min=0).cpu().numpy()
+
+
+def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None):
+    """Place blocks until the coarse volume reaches `budget` cells, nothing is legal, or MAX_STEPS.
+
+    reward: None (validator logit only) or dict(z_mean, z_sd, lam, beta, nov, mu, sd). R = z - lam*pen + beta*dG."""
     fcells = L.footprint_cells(fp)
     occ = np.zeros((L.GC,) * 3, bool)
     blocks = np.zeros((MAX_STEPS, 4), np.int16)
     scores, vol, t = [], 0, 0
+    comp = []                                                   # per step: z, pen, dG of the chosen, differs-from-z-choice
+    if reward is not None and reward["lam"] > 0:
+        fc_t = torch.from_numpy(fcells).to("cuda")
     while vol < budget and t < MAX_STEPS:
-        pos = L.legal_positions(fcells, occ)
+        pos = L.legal_positions(fcells, occ, rule)
         avail = [s for s in L.SIZES if len(pos[s])]
         if not avail:
             break
@@ -96,15 +115,24 @@ def generate(model, fp, budget, size_p, n, rng):
         cands[:, :3] = cells * 4
         cands[:, 3] = sizes * 4
         sc = score(model, fp, blocks[:t], cands)
-        best = int(np.argmax(sc))                              # n = 1 is the random control; ties go to the first
+        if reward is None:
+            z, pen, dg, total = sc, np.zeros(n), np.zeros(n), sc
+        else:
+            z = (sc - reward["z_mean"]) / reward["z_sd"]
+            pen = (candidate_penalty(reward["nov"], torch.from_numpy(occ).to("cuda"), fc_t, cells, sizes, reward["mu"], reward["sd"])
+                   if reward["lam"] > 0 else np.zeros(n))
+            dg = (sizes.astype(np.float64) ** 2) * (cells[:, 1] == 0)
+            total = z - reward["lam"] * pen + reward["beta"] * dg
+        best = int(np.argmax(total))                           # n = 1 is the random control; ties go to the first
         i, j, k = (int(v) for v in cells[best])
         s = int(sizes[best])
         occ[i:i + s, j:j + s, k:k + s] = True
         blocks[t] = cands[best]
         scores.append(float(sc[best]))
+        comp.append((float(z[best]), float(pen[best]), float(dg[best]), float(best != int(np.argmax(z)))))
         vol += s ** 3
         t += 1
-    return blocks[:t].copy(), np.array(scores), vol >= budget
+    return blocks[:t].copy(), np.array(scores), vol >= budget, np.array(comp)
 
 
 def main():
@@ -114,6 +142,11 @@ def main():
     ap.add_argument("--n", type=int, required=True, help="proposals per step; 0 = score the real placements only")
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0, help="smoke runs only")
+    ap.add_argument("--name", default="", help="reward arm label; empty = the validator-only baseline")
+    ap.add_argument("--rule", default="pilot", choices=["pilot", "area"])
+    ap.add_argument("--lam", type=float, default=0.0, help="novelty penalty weight")
+    ap.add_argument("--beta", type=float, default=0.0, help="ground-cell bonus weight")
+    ap.add_argument("--novelty", default="", help="dir with novelty.pt and constants.json (needed for lam > 0 or any named arm)")
     a = ap.parse_args()
     dev = "cuda"
     ev = dict(np.load(Path(a.data) / "eval.npz"))
@@ -123,6 +156,15 @@ def main():
     model = V.Validator().to(dev)
     model.load_state_dict(torch.load(a.model, map_location=dev))
     model.eval()
+    reward = None
+    if a.name:
+        from scripts.voxel_placement.novelty import Novelty
+        consts = json.loads((Path(a.novelty) / "constants.json").read_text())
+        nov = Novelty().to(dev)
+        nov.load_state_dict(torch.load(Path(a.novelty) / "novelty.pt", map_location=dev))
+        nov.eval()
+        reward = dict(consts, lam=a.lam, beta=a.beta, nov=nov)
+        print("reward arm", a.name, "rule", a.rule, "lam", a.lam, "beta", a.beta, consts, flush=True)
     chosen = pick_footprints(ev)[:a.limit or None]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -135,11 +177,12 @@ def main():
             row["scores"] = score_real(model, fp, real)
         else:
             rng = np.random.default_rng(1000003 * a.n + int(b))
-            row["blocks"], row["scores"], row["complete"] = generate(model, fp, row["budget"], size_p, a.n, rng)
+            row["blocks"], row["scores"], row["complete"], row["components"] = generate(model, fp, row["budget"], size_p, a.n, rng, a.rule, reward)
         rows.append(row)
         if (n_done + 1) % 10 == 0:
             print(f"[N={a.n}] {n_done + 1}/{len(chosen)} {time.time() - t0:.0f}s", flush=True)
-    pickle.dump(dict(n=a.n, rows=rows, size_p=size_p), open(out / f"gen_N{a.n}.pkl", "wb"))
+    tag = f"gen_{a.name}_N{a.n}.pkl" if a.name else f"gen_N{a.n}.pkl"
+    pickle.dump(dict(n=a.n, rows=rows, size_p=size_p, name=a.name, rule=a.rule, lam=a.lam, beta=a.beta), open(out / tag, "wb"))
     print("done", time.time() - t0, flush=True)
 
 

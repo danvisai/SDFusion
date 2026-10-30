@@ -28,8 +28,12 @@ def _box(s, x0, x1, y0, y1, z0, z1):
             + s[x0, y0, z1] + s[x0, y1, z0] + s[x1, y0, z0] - s[x0, y0, z0])
 
 
-def legal_positions(fcells, occ):
-    """{size_in_cells: int array [n, 3] of (i, j, k) cell positions}, aligned to the size, that are legal."""
+def legal_positions(fcells, occ, rule="pilot"):
+    """{size_in_cells: int array [n, 3] of (i, j, k) cell positions}, aligned to the size, that are legal.
+
+    rule "pilot": ground, a block below, or a lateral face neighbour (geometry.legal).
+    rule "area": ground, or at least half of the block's base cells have an occupied cell directly below (the
+    reward-mitigation support-area rule; lateral neighbours no longer support a block)."""
     s3 = _sat3(occ)
     s2 = np.zeros((GC + 1, GC + 1), np.int32)
     s2[1:, 1:] = fcells.astype(np.int32).cumsum(0).cumsum(1)
@@ -45,6 +49,12 @@ def legal_positions(fcells, occ):
         right = (I + s < GC) & (_box(s3, I + s, np.minimum(I + s + 1, GC), J, J + s, K, K + s) > 0)
         back = (K > 0) & (_box(s3, I, I + s, J, J + s, np.maximum(K - 1, 0), K) > 0)
         front = (K + s < GC) & (_box(s3, I, I + s, J, J + s, K + s, np.minimum(K + s + 1, GC)) > 0)
-        ok = inside & free & ((J == 0) | below | left | right | back | front)
+        if rule == "pilot":
+            ok = inside & free & ((J == 0) | below | left | right | back | front)
+        elif rule == "area":
+            base = _box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s)          # occupied cells just below
+            ok = inside & free & ((J == 0) | ((J > 0) & (2 * base >= s * s)))
+        else:
+            raise ValueError(rule)
         out[s] = np.stack([I[ok], J[ok], K[ok]], axis=1)
     return out

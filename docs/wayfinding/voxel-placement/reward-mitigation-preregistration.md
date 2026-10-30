@@ -95,3 +95,15 @@ Six uniform random footprints (seed 0): real, baseline N = 512, and the best arm
 - The simple classifier audit saturates (AUC about 1.0 for every arm in the first test); it is reported but is not
   a reading here.
 - No human judgement; coarse blocks only; legality is not #117's full contract.
+
+## Record of changes before any mitigated generation
+
+- Clarification of "exploited statistics": S8 counts as exploited for an arm only if the baseline validator-only
+  N = 512 has KS >= 0.5 on S8 (otherwise criterion (b) would require beating a bar the baseline never reached). S1 and,
+  for arms A1 and A3, S7 are always counted. Fixed before any B, C, A1 or A3 generation; S8 not yet computed.
+- Detector check passed before generation (`vp_data/novelty/detector_check.json`): AUC of novelty error, real eval
+  states vs generated, 0.701 at N = 1, 0.815 at N = 64, 0.825 at N = 512 (gate 0.70 at N = 512). Real eval states
+  have mean error 0.0140 against 0.0144 on the calibration states. Validator z constants: mean 3.79, sd 7.46;
+  novelty mu 0.0144, sd 0.0091.
+- The support-area rule passed its independent-reference test (187,200 queries, 2,111 legal, 0 disagreements)
+  before generation.
