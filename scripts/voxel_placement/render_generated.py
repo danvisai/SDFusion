@@ -48,11 +48,17 @@ def main():
     ap.add_argument("--gen", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--arms", default="1,512")
+    ap.add_argument("--cols", default="", help="Label=path.pkl,... instead of --arms (columns after the real building)")
     ap.add_argument("--rows", type=int, default=6)
     a = ap.parse_args()
     ev = dict(np.load(Path(a.data) / "eval.npz"))
-    arms = [int(n) for n in a.arms.split(",")]
-    gens = {n: {r["building"]: r for r in pickle.load(open(Path(a.gen) / f"gen_N{n}.pkl", "rb"))["rows"]} for n in arms}
+    if a.cols:
+        named = [c.rsplit("=", 1) for c in a.cols.split(",")]
+        arms = [label for label, _ in named]
+        gens = {label: {r["building"]: r for r in pickle.load(open(path, "rb"))["rows"]} for label, path in named}
+    else:
+        arms = [int(n) for n in a.arms.split(",")]
+        gens = {n: {r["building"]: r for r in pickle.load(open(Path(a.gen) / f"gen_N{n}.pkl", "rb"))["rows"]} for n in arms}
     base = pickle.load(open(Path(a.gen) / "gen_N0.pkl", "rb"))["rows"]
     rng = np.random.default_rng(0)
     rows = [base[i] for i in rng.choice(len(base), a.rows, replace=False)]
@@ -61,7 +67,7 @@ def main():
     for r, row in enumerate(rows):
         b = row["building"]
         fcells = L.footprint_cells(ev["fp"][b])
-        cols = [("REAL building", row["real"])] + [(f"best of {n} (N={n})" if n > 1 else "random legal (N=1)", gens[n][b]["blocks"]) for n in arms]
+        cols = [("REAL building", row["real"])] + [(n if isinstance(n, str) else (f"best of {n} (N={n})" if n > 1 else "random legal (N=1)"), gens[n][b]["blocks"]) for n in arms]
         allb = np.vstack([c[1] for c in cols if len(c[1])])
         xs, zs = np.nonzero(fcells)
         lo = np.array([xs.min(), zs.min()])
@@ -71,8 +77,7 @@ def main():
             draw(ax, fcells, blocks, (lo, hi))
             s = stats(blocks, fcells)
             ax.set_title(f"{title}\n{len(blocks)} blocks, height {s[0]:.0f}, parts {s[2]:.0f}, ground share {s[6]:.2f}", fontsize=10)
-    fig.suptitle("Generator test: same footprint and same volume, real vs placed by best-of-N against the validator "
-                 "(random footprints, not selected by outcome)", fontsize=12, y=0.998)
+    fig.suptitle("Same footprint and same volume: real vs placed by best-of-N (random footprints, not selected by outcome)", fontsize=12, y=0.998)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
     fig.savefig(a.out)
     print("wrote", a.out)
