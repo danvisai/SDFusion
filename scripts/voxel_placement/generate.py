@@ -22,7 +22,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import validator as V  # noqa: E402
 
-PER_GROUP, MAX_STEPS, CHUNK = 25, 800, 256
+PER_GROUP, MAX_STEPS, CHUNK, POOL = 25, 800, 256, 512
 
 
 def pick_footprints(ev, seed=0):
@@ -88,10 +88,12 @@ def candidate_penalty(nov, occ_t, fc_t, cells, sizes, mu, sd, dev="cuda"):
     return ((err - mu) / sd).clamp(min=0).cpu().numpy()
 
 
-def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None):
+def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None, policy=None):
     """Place blocks until the coarse volume reaches `budget` cells, nothing is legal, or MAX_STEPS.
 
-    reward: None (validator logit only) or dict(z_mean, z_sd, lam, beta, nov, mu, sd). R = z - lam*pen + beta*dG."""
+    reward: None (validator logit only) or dict(z_mean, z_sd, lam, beta, nov, mu, sd). R = z - lam*pen + beta*dG.
+    policy: None (random proposals from the size prior) or a trained placement policy; proposals are then n draws
+    from the softmax of its logits over up to POOL uniformly sampled legal blocks (policy step pre-registration)."""
     fcells = L.footprint_cells(fp)
     occ = np.zeros((L.GC,) * 3, bool)
     blocks = np.zeros((MAX_STEPS, 4), np.int16)
@@ -104,16 +106,25 @@ def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None):
         avail = [s for s in L.SIZES if len(pos[s])]
         if not avail:
             break
-        p = np.array([size_p[s] for s in avail])
-        sizes = rng.choice(avail, size=n, p=p / p.sum())
-        cands = np.zeros((n, 4), np.int16)
-        cells = np.zeros((n, 3), np.int64)
-        for s in avail:
-            m = sizes == s
-            if m.any():
-                cells[m] = pos[s][rng.integers(0, len(pos[s]), m.sum())]
-        cands[:, :3] = cells * 4
-        cands[:, 3] = sizes * 4
+        if policy is not None:
+            pool = L.candidate_blocks(pos)
+            if len(pool) > POOL:
+                pool = pool[rng.choice(len(pool), POOL, replace=False)]
+            lg = score(policy, fp, blocks[:t], pool).astype(np.float64)
+            pr = np.exp(lg - lg.max())
+            cands = pool[rng.choice(len(pool), size=n, p=pr / pr.sum())]
+            cells, sizes = cands[:, :3].astype(np.int64) // 4, cands[:, 3].astype(np.int64) // 4
+        else:
+            p = np.array([size_p[s] for s in avail])
+            sizes = rng.choice(avail, size=n, p=p / p.sum())
+            cands = np.zeros((n, 4), np.int16)
+            cells = np.zeros((n, 3), np.int64)
+            for s in avail:
+                m = sizes == s
+                if m.any():
+                    cells[m] = pos[s][rng.integers(0, len(pos[s]), m.sum())]
+            cands[:, :3] = cells * 4
+            cands[:, 3] = sizes * 4
         sc = score(model, fp, blocks[:t], cands)
         if reward is None:
             z, pen, dg, total = sc, np.zeros(n), np.zeros(n), sc
@@ -146,6 +157,7 @@ def main():
     ap.add_argument("--rule", default="pilot", choices=["pilot", "area"])
     ap.add_argument("--lam", type=float, default=0.0, help="novelty penalty weight")
     ap.add_argument("--beta", type=float, default=0.0, help="ground-cell bonus weight")
+    ap.add_argument("--policy", default="", help="policy model.pt: proposals come from it instead of the size prior")
     ap.add_argument("--novelty", default="", help="dir with novelty.pt and constants.json (needed for lam > 0 or any named arm)")
     a = ap.parse_args()
     dev = "cuda"
@@ -157,7 +169,12 @@ def main():
     model.load_state_dict(torch.load(a.model, map_location=dev))
     model.eval()
     reward = None
-    if a.name:
+    policy = None
+    if a.policy:
+        policy = V.Validator().to(dev)
+        policy.load_state_dict(torch.load(a.policy, map_location=dev))
+        policy.eval()
+    if a.name and a.novelty:
         from scripts.voxel_placement.novelty import Novelty
         consts = json.loads((Path(a.novelty) / "constants.json").read_text())
         nov = Novelty().to(dev)
@@ -177,7 +194,7 @@ def main():
             row["scores"] = score_real(model, fp, real)
         else:
             rng = np.random.default_rng(1000003 * a.n + int(b))
-            row["blocks"], row["scores"], row["complete"], row["components"] = generate(model, fp, row["budget"], size_p, a.n, rng, a.rule, reward)
+            row["blocks"], row["scores"], row["complete"], row["components"] = generate(model, fp, row["budget"], size_p, a.n, rng, a.rule, reward, policy)
         rows.append(row)
         if (n_done + 1) % 10 == 0:
             print(f"[N={a.n}] {n_done + 1}/{len(chosen)} {time.time() - t0:.0f}s", flush=True)

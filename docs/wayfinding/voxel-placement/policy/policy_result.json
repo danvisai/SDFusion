@@ -1,0 +1,46 @@
+{
+ "baseline": {
+  "n_eval": 2851,
+  "skipped_real_illegal": 1149,
+  "share_real_legal": 0.71275,
+  "mean_set_size": 116.56681866011925,
+  "random_top5": 0.05855134831685592,
+  "random_top1": 0.011745345075507278
+ },
+ "top1": 0.06313574184496668,
+ "top5": 0.23535601543318135,
+ "top5_ratio": 4.019651505880462,
+ "top1_ratio": 5.375384157645948,
+ "epochs": 6,
+ "batch": 32,
+ "lr": 0.0003,
+ "seed": 0,
+ "steps": 34518,
+ "train_seconds": 4554.927597761154,
+ "train_log": [
+  {
+   "epoch": 0,
+   "train_loss": 2.43592191065744
+  },
+  {
+   "epoch": 1,
+   "train_loss": 2.2253786524171395
+  },
+  {
+   "epoch": 2,
+   "train_loss": 2.081602436986857
+  },
+  {
+   "epoch": 3,
+   "train_loss": 2.0215846565356985
+  },
+  {
+   "epoch": 4,
+   "train_loss": 1.982894375037053
+  },
+  {
+   "epoch": 5,
+   "train_loss": 1.9635890449376059
+  }
+ ]
+}
