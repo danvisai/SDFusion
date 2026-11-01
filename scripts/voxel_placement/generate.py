@@ -88,6 +88,29 @@ def candidate_penalty(nov, occ_t, fc_t, cells, sizes, mu, sd, dev="cuda"):
     return ((err - mu) / sd).clamp(min=0).cpu().numpy()
 
 
+def propose_random(pos, avail, size_p, n, rng):
+    """n blocks: size from the empirical size prior, then a uniform legal position of that size."""
+    p = np.array([size_p[s] for s in avail])
+    sizes = rng.choice(avail, size=n, p=p / p.sum())
+    cands = np.zeros((n, 4), np.int16)
+    for s in avail:
+        m = sizes == s
+        if m.any():
+            cands[m, :3] = pos[s][rng.integers(0, len(pos[s]), m.sum())] * 4
+    cands[:, 3] = sizes * 4
+    return cands
+
+
+def propose_policy(pos, logit_fn, n, rng):
+    """n blocks drawn from the softmax of logit_fn over up to POOL uniformly sampled legal blocks."""
+    pool = L.candidate_blocks(pos)
+    if len(pool) > POOL:
+        pool = pool[rng.choice(len(pool), POOL, replace=False)]
+    lg = logit_fn(pool).astype(np.float64)
+    pr = np.exp(lg - lg.max())
+    return pool[rng.choice(len(pool), size=n, p=pr / pr.sum())]
+
+
 def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None, policy=None):
     """Place blocks until the coarse volume reaches `budget` cells, nothing is legal, or MAX_STEPS.
 
@@ -107,24 +130,10 @@ def generate(model, fp, budget, size_p, n, rng, rule="pilot", reward=None, polic
         if not avail:
             break
         if policy is not None:
-            pool = L.candidate_blocks(pos)
-            if len(pool) > POOL:
-                pool = pool[rng.choice(len(pool), POOL, replace=False)]
-            lg = score(policy, fp, blocks[:t], pool).astype(np.float64)
-            pr = np.exp(lg - lg.max())
-            cands = pool[rng.choice(len(pool), size=n, p=pr / pr.sum())]
-            cells, sizes = cands[:, :3].astype(np.int64) // 4, cands[:, 3].astype(np.int64) // 4
+            cands = propose_policy(pos, lambda pool: score(policy, fp, blocks[:t], pool), n, rng)
         else:
-            p = np.array([size_p[s] for s in avail])
-            sizes = rng.choice(avail, size=n, p=p / p.sum())
-            cands = np.zeros((n, 4), np.int16)
-            cells = np.zeros((n, 3), np.int64)
-            for s in avail:
-                m = sizes == s
-                if m.any():
-                    cells[m] = pos[s][rng.integers(0, len(pos[s]), m.sum())]
-            cands[:, :3] = cells * 4
-            cands[:, 3] = sizes * 4
+            cands = propose_random(pos, avail, size_p, n, rng)
+        cells, sizes = cands[:, :3].astype(np.int64) // 4, cands[:, 3].astype(np.int64) // 4
         sc = score(model, fp, blocks[:t], cands)
         if reward is None:
             z, pen, dg, total = sc, np.zeros(n), np.zeros(n), sc
@@ -169,12 +178,14 @@ def main():
     model.load_state_dict(torch.load(a.model, map_location=dev))
     model.eval()
     reward = None
+    if (a.lam > 0 or a.beta > 0) and not a.novelty:
+        ap.error("--lam and --beta need --novelty (the reward constants live there)")
     policy = None
     if a.policy:
         policy = V.Validator().to(dev)
         policy.load_state_dict(torch.load(a.policy, map_location=dev))
         policy.eval()
-    if a.name and a.novelty:
+    if a.novelty:                                   # reward shaping needs the novelty model; --name is only a label
         from scripts.voxel_placement.novelty import Novelty
         consts = json.loads((Path(a.novelty) / "constants.json").read_text())
         nov = Novelty().to(dev)

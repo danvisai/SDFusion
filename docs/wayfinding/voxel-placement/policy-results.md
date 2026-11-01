@@ -28,17 +28,33 @@ allowed to choose.
 
 ## What it means
 
-- **A trained policy fixes height.** Policy-only buildings have about real height and mass. In the renders (rows 1, 5
-  and 6) they are the right size with rough, bumpy tops.
-- **The validator then ruins it, and quickly.** N=8 is already at S1 KS 0.89. By N=64 the policy and random arms look
+- **A trained policy brings height much closer to real.** Median height is 10 cells against 8 for real buildings (random
+  proposals: 16, the grid ceiling), KS 0.25 against 0.84. Tops are rough: height variance median 1.62 against 0.21
+  real (KS 0.55). It also uses more, smaller blocks than real (335 against 249 on average). In the renders (rows 1, 5
+  and 6) the buildings are the right size with bumpy tops.
+- **The validator then ruins it, and quickly (one seed, no ablation of why).** N=8 is already at S1 KS 0.89. By N=64 the policy and random arms look
   the same: score 15, height at the grid ceiling, ground contact lost. With best-of-N the proposals stop mattering,
   the validator picks what it likes.
 - **This revises the stage 7 reading.** Stage 7 said height was "mostly a proposal artifact". That was wrong in part.
-  With realistic proposals, height is close to real at N=1, so the validator's preference for tall stacks is the main
-  cause of height inflation once search is applied. The stage 7 numbers stand, the explanation did not.
+  With realistic proposals, height is close to real at N=1, so the validator's preference for tall stacks looks like the
+  main cause of height inflation once search is applied (one seed, a KS comparison, no ablation). The stage 7 numbers stand, the explanation did not.
 - **What the validator likes (render, third column).** Tall thin towers and spires at height 16, a footprint only
   partly used (rows 3 and 4), and fewer, larger blocks (177 blocks against 335 for the policy alone).
-- **Validator score is now a clear exploit measure.** Real is 3.9, policy alone 2.7, searched 15.3.
+- **Validator score separates searched from unsearched clearly.** Real is 3.9, policy alone 2.7, random alone 1.9,
+  searched 15.3. The 3x to 4x inflation is the sign of search finding validator favourites, not a calibrated exploit
+  measure.
+
+## Statistics the first write-up left out
+
+Medians (real in brackets): height S1 policy N=1 10 [8], searched 16. Footprint coverage S2: policy N=1 1.00 [1.00],
+searched arms 0.48 to 0.52, so validator-chosen buildings cover about half the footprint. Components S3: 1 [1] against
+2 for searched arms. Height variance S6: 1.62 [0.21] for policy only, 3.6 to 6.3 searched. Ground-contact share S7:
+policy N=1 0.14 [0.13], searched 0.07. Share in blocks of 16 voxels or more S5: 0.0 for policy-only [0.17], 0.37 to 0.45
+searched. All eight KS values per arm are in `policy/analysis.json`.
+
+**Classifier audit** (a classifier separating real from generated stats, AUC, 1.0 = trivially separable): random N=1 1.00,
+V512 1.00, policy N=1 0.93, policy N=8 0.99, N=64 0.997, N=512 0.998. Policy-only buildings are the least separable, and
+still easy to tell from real ones on these statistics. It is a saturating measure, so it ranks the arms only loosely.
 
 ## Limits
 
@@ -49,6 +65,24 @@ allowed to choose.
 - 28.7% of real next blocks are illegal under the area rule and were excluded from policy training and eval.
 - The median-KS reading in G2 includes S8, which is largely set by the rule.
 - Still no human judgement anywhere in this chain.
+
+## Amendment after code review (2026-11-01)
+
+The code review found the following, recorded here and in the pre-registration's record of changes. None changes a
+number or the verdict (the analysis output is byte-identical after the fixes).
+
+- Training states were drawn by picking a random train building with replacement (zero-piece buildings excluded), then a
+  uniform step. States where the real block is area-illegal, or fewer than 2 legal blocks exist, are skipped and
+  redrawn. 5,753 steps per epoch (34,518 total) rather than 6,000.
+- The V512 arm (random proposals, area rule, N=512, validator logit only) was rerun for this step. The earlier R0 N=1 arm
+  is reused unchanged. All arms use the same 300 buildings and the area rule, checked from the pickles.
+- Eval states come from the validator's real-next-block rows (`label == 1`) in `eval.npz`, prefix truncated to the last 512
+  blocks. Those steps cover 5% to 95% of a build, whereas training included step 0, so the accuracy numbers carry a small
+  mismatch.
+- Training is not reproducible from seed 0 alone: the data-loader workers mix their own seed into the state sampling.
+- Gradient clipping at 1.0 and dropping the last partial batch were used and are not in the pre-registered schedule.
+- `generate.py`: reward shaping now requires `--novelty` and errors if `--lam` or `--beta` is set without it. Earlier it
+  was enabled by `--name`. Earlier arms always passed both, so their runs are unaffected.
 
 ## Stop
 

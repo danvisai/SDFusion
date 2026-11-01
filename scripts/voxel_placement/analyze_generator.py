@@ -20,17 +20,11 @@ from sklearn.model_selection import GroupKFold, StratifiedKFold
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
+from scripts.voxel_placement.legal_mask import occupancy  # noqa: E402,F401  (also imported from here by the other analysers)
 
 NAMES = ["S1_max_height", "S2_footprint_coverage", "S3_components", "S4_exposed_faces_per_cell",
          "S5_share_in_blocks_ge16", "S6_height_variance", "S7_ground_contact_share"]
 ARMS = [1, 8, 64, 512]
-
-
-def occupancy(blocks):
-    occ = np.zeros((L.GC,) * 3, bool)
-    for x, y, z, s in blocks.astype(int) // 4:
-        occ[x:x + s, y:y + s, z:z + s] = True
-    return occ
 
 
 def stats(blocks, fcells):

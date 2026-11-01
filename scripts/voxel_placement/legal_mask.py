@@ -66,9 +66,15 @@ def candidate_blocks(pos):
     return np.concatenate(parts).astype(np.int16) if parts else np.zeros((0, 4), np.int16)
 
 
+def paint(occ, block):
+    """Mark one placed block (x, y, z, size in voxels, 4-aligned) in a [16, 16, 16] cell occupancy, in place."""
+    x, y, z, s = (int(v) // 4 for v in block)
+    occ[x:x + s, y:y + s, z:z + s] = True
+
+
 def occupancy(pieces):
     """Placed blocks (x, y, z, size in voxels, 4-aligned) -> [16, 16, 16] cell occupancy."""
     occ = np.zeros((GC,) * 3, bool)
-    for x, y, z, s in (np.asarray(pieces, np.int64) // 4):
-        occ[x:x + s, y:y + s, z:z + s] = True
+    for block in pieces:
+        paint(occ, block)
     return occ

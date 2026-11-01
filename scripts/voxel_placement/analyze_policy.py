@@ -25,7 +25,8 @@ def main():
         ap.add_argument(f"--{k}", required=True)
     a = ap.parse_args()
     ev = dict(np.load(Path(a.data) / "eval.npz"))
-    rows0 = pickle.load(open(Path(a.base) / "gen_N0.pkl", "rb"))["rows"]
+    with open(Path(a.base) / "gen_N0.pkl", "rb") as f:
+        rows0 = pickle.load(f)["rows"]
     fcells = [L.footprint_cells(ev["fp"][r["building"]]) for r in rows0]
     real_stats = np.array([stats8(r["real"], f) for r, f in zip(rows0, fcells)])
     real_score = float(np.mean([r["scores"].mean() for r in rows0]))

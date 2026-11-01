@@ -23,14 +23,20 @@ from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import validator as V  # noqa: E402
 
 N_NEG, STEPS_PER_BUILDING, EVAL_N, EVAL_SET, TOPK = 15, 8, 4000, 512, 5
+RULE = "area"                 # the support rule every legal set in this step uses
 
 
 def state(d, b, k):
-    """(footprint cells, occupancy, legal candidate blocks under the area rule) before the k-th real piece."""
+    """(the k placed pieces before the k-th real piece, the legal candidate blocks under the area rule)."""
     pcs = d["pcs"][int(d["offs"][b]):int(d["offs"][b]) + k]
     fcells = L.footprint_cells(d["fp"][b])
     occ = L.occupancy(pcs)
-    return pcs, L.candidate_blocks(L.legal_positions(fcells, occ, "area"))
+    return pcs, L.candidate_blocks(L.legal_positions(fcells, occ, RULE))
+
+
+def others_of(legal, at):
+    """Indices of every legal block except the real one (at is its index in `legal`)."""
+    return np.delete(np.arange(len(legal)), at)
 
 
 def find(legal, real):
@@ -63,7 +69,7 @@ class Train(torch.utils.data.Dataset):
             at = find(legal, real)
             if at < 0 or len(legal) < 2:                    # the real block is not legal under the area rule: skip
                 continue
-            others = np.delete(np.arange(len(legal)), at)
+            others = others_of(legal, at)
             pick = rng.choice(others, N_NEG, replace=len(others) < N_NEG)
             cands = np.concatenate([real[None], legal[pick]])
             return d["fp"][b], pcs[-V.MAX_PREFIX:], cands
@@ -107,7 +113,7 @@ def eval_set(ev, seed=0):
         if at < 0:
             skipped += 1
             continue
-        others = np.delete(np.arange(len(legal)), at)
+        others = others_of(legal, at)
         if len(others) > EVAL_SET - 1:
             others = rng.choice(others, EVAL_SET - 1, replace=False)
         items.append((b, pcs[-V.MAX_PREFIX:], np.concatenate([real[None], legal[others]])))

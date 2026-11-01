@@ -87,3 +87,7 @@ Made 2026-10-30, before any policy training or generation. No policy had been tr
 - **Random-legal baseline, computed before training** (`vp_data/policy/baseline.json`): top-5 accuracy **0.0586**,
   top-1 accuracy 0.0117. So G1 needs top-5 >= 0.176.
 - V512 is rerun (area rule, N=512, validator logit only), since no such arm exists yet.
+
+Added 2026-11-01 after the code review (see `policy-results.md`, "Amendment after code review"): training state sampling
+as implemented, gradient clipping 1.0 and drop-last, eval states from the validator's `label == 1` rows, no seed
+reproducibility from seed 0 alone, and the `--novelty` reward guard in `generate.py`. No gate or verdict was changed.

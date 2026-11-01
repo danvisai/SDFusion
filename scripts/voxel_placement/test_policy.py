@@ -6,6 +6,7 @@ from pathlib import Path
 import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from scripts.voxel_placement import generate as G  # noqa: E402
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import policy as P  # noqa: E402
 
@@ -44,6 +45,30 @@ class PolicyDataTest(unittest.TestCase):
             _, legal = P.state(d, 0, len(prefix))
             for c in cands[1:]:
                 self.assertGreaterEqual(P.find(legal, c), 0)
+
+
+class ProposalTest(unittest.TestCase):
+    def setUp(self):
+        d = _data()
+        fc, occ = L.footprint_cells(d["fp"][0]), L.occupancy(d["pcs"][:3])
+        self.pos = L.legal_positions(fc, occ, P.RULE)
+        self.legal = L.candidate_blocks(self.pos)
+        self.rng = np.random.default_rng(0)
+
+    def test_policy_proposals_are_legal_and_follow_the_logits(self):
+        flat = G.propose_policy(self.pos, lambda pool: np.zeros(len(pool)), 200, self.rng)
+        self.assertTrue(all(P.find(self.legal, c) >= 0 for c in flat))
+        self.assertGreater(len({tuple(c) for c in flat}), 5)              # zero logits: spread over the pool
+        self.assertLessEqual(len(self.legal), G.POOL)                    # the whole legal set is the pool here
+        favourite = self.legal[7]
+        peaked = G.propose_policy(self.pos, lambda pool: np.where((pool == favourite).all(1), 50.0, 0.0), 50, self.rng)
+        self.assertTrue((peaked == favourite).all())                     # a huge logit takes every draw
+
+    def test_random_proposals_are_legal_and_use_the_size_prior(self):
+        avail = [s for s in L.SIZES if len(self.pos[s])]
+        cands = G.propose_random(self.pos, avail, {1: 1.0, 2: 0.0, 4: 0.0, 8: 0.0}, 100, self.rng)
+        self.assertTrue(all(P.find(self.legal, c) >= 0 for c in cands))
+        self.assertTrue((cands[:, 3] == 4).all())
 
 
 if __name__ == "__main__":

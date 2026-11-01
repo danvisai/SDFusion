@@ -2,6 +2,8 @@
 
 Run: ./venv/bin/python scripts/voxel_placement/check_generated_legal.py --data <dir> --gen <gen_*.pkl> [--limit 60]
 """
+from __future__ import annotations
+
 import argparse
 import pickle
 import sys
@@ -21,14 +23,15 @@ def main():
     a = ap.parse_args()
     ev = dict(np.load(Path(a.data) / "eval.npz"))
     bad = total = 0
-    for r in pickle.load(open(a.gen, "rb"))["rows"][:a.limit]:
+    with open(a.gen, "rb") as f:
+        rows = pickle.load(f)["rows"]
+    for r in rows[:a.limit]:
         fc, occ = L.footprint_cells(ev["fp"][r["building"]]), np.zeros((L.GC,) * 3, bool)
         for blk in r["blocks"]:
             legal = L.candidate_blocks(L.legal_positions(fc, occ, "area"))
             total += 1
             bad += not (legal == blk[None]).all(1).any()
-            x, y, z, s = (int(v) // 4 for v in blk)
-            occ[x:x + s, y:y + s, z:z + s] = True
+            L.paint(occ, blk)
     print(f"{a.gen}: {total} blocks checked, {bad} illegal")
     sys.exit(1 if bad else 0)
 
