@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 GC = 16                       # cells per axis
+COVER_FIRST = 0.9             # rule "cover": nothing above the ground layer until this share of the footprint is built on
 SIZES = (1, 2, 4, 8)          # block sizes in cells (4, 8, 16, 32 voxels)
 
 
@@ -33,10 +34,13 @@ def legal_positions(fcells, occ, rule="pilot"):
 
     rule "pilot": ground, a block below, or a lateral face neighbour (geometry.legal).
     rule "area": ground, or at least half of the block's base cells have an occupied cell directly below (the
-    reward-mitigation support-area rule; lateral neighbours no longer support a block)."""
+    reward-mitigation support-area rule; lateral neighbours no longer support a block).
+    rule "cover": the area rule, and no block above the ground layer until COVER_FIRST of the footprint cells are built
+    on at ground level (real buildings cover 0.96 to 1.0 of their footprint at the 1st percentile)."""
     s3 = _sat3(occ)
     s2 = np.zeros((GC + 1, GC + 1), np.int32)
     s2[1:, 1:] = fcells.astype(np.int32).cumsum(0).cumsum(1)
+    covered = rule == "cover" and (occ[:, 0, :] & fcells).sum() >= COVER_FIRST * fcells.sum()
     out = {}
     for s in SIZES:
         n = GC // s
@@ -54,6 +58,9 @@ def legal_positions(fcells, occ, rule="pilot"):
         elif rule == "area":
             base = _box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s)          # occupied cells just below
             ok = inside & free & ((J == 0) | ((J > 0) & (2 * base >= s * s)))
+        elif rule == "cover":
+            base = _box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s)
+            ok = inside & free & ((J == 0) | ((J > 0) & (2 * base >= s * s) & covered))
         else:
             raise ValueError(rule)
         out[s] = np.stack([I[ok], J[ok], K[ok]], axis=1)

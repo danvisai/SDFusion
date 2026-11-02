@@ -110,5 +110,37 @@ class MaskTest(unittest.TestCase):
         print(f"{queries} queries, {legal_seen} legal, 0 disagreements")
 
 
+class CoverRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.fc = np.zeros((L.GC, L.GC), bool)
+        self.fc[2:10, 2:10] = True                      # 64 footprint cells
+
+    def occ_with_ground(self, share):
+        occ = np.zeros((L.GC,) * 3, bool)
+        n = int(round(share * self.fc.sum()))
+        for idx, (i, k) in enumerate(zip(*np.nonzero(self.fc))):
+            occ[i, 0, k] = idx < n
+        return occ
+
+    def upper(self, pos):
+        return sum(int((p[:, 1] > 0).sum()) for p in pos.values())
+
+    def test_blocked_above_ground_until_covered(self):
+        occ = self.occ_with_ground(0.5)
+        self.assertGreater(self.upper(L.legal_positions(self.fc, occ, "area")), 0)
+        self.assertEqual(self.upper(L.legal_positions(self.fc, occ, "cover")), 0)
+
+    def test_matches_area_once_covered(self):
+        occ = self.occ_with_ground(1.0)
+        a, c = L.legal_positions(self.fc, occ, "area"), L.legal_positions(self.fc, occ, "cover")
+        self.assertGreater(self.upper(c), 0)
+        for s in L.SIZES:
+            np.testing.assert_array_equal(a[s], c[s])
+
+    def test_ground_layer_always_available_until_covered(self):
+        pos = L.legal_positions(self.fc, self.occ_with_ground(0.5), "cover")
+        self.assertGreater(sum(len(p) for p in pos.values()), 0)
+
+
 if __name__ == "__main__":
     unittest.main()
