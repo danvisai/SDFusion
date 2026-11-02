@@ -1,0 +1,55 @@
+{
+ "n_cards": 20,
+ "A": {
+  "real": 0.95,
+  "P1": 0.9,
+  "RLA": 0.8,
+  "RLB": 0.8,
+  "R0": 0.8888888888888888
+ },
+ "A_ci": {
+  "real": [
+   0.85,
+   1.0
+  ],
+  "P1": [
+   0.75,
+   1.0
+  ],
+  "RLA": [
+   0.6,
+   0.95
+  ],
+  "RLB": [
+   0.6,
+   0.95
+  ],
+  "R0": [
+   0.7367543859649123,
+   1.0
+  ]
+ },
+ "unsure_share": {
+  "real": 0.0,
+  "P1": 0.0,
+  "RLA": 0.0,
+  "RLB": 0.0,
+  "R0": 0.05
+ },
+ "best_share": {
+  "real": 0.35,
+  "P1": 0.4,
+  "RLA": 0.0,
+  "RLB": 0.15,
+  "R0": 0.1
+ },
+ "best_picked_cards": 20,
+ "best_is_top_validator_score": 0.15,
+ "validator_auc_for_yes": 0.296,
+ "instrument_check": {
+  "passed": false,
+  "A_real": 0.95,
+  "A_R0": 0.8888888888888888
+ },
+ "verdict": "NON-DISCRIMINATING (nothing else read)"
+}
