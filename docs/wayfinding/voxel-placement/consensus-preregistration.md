@@ -126,3 +126,8 @@ was generated. Matrix: `consensus/teacher_kl.json` (800 dev real-prefix states, 
 - **Cost measured in a smoke run:** about 1 s per step, so 4,000 steps is about 1.1 h per student before rollouts.
 - Dev generations use `generate.py --subset <dev ids> --policy <model> --rule area --n 1`.
 - Stage B code (the pair page) is not written yet; it depends on which candidate Stage A selects.
+- **Gradient accumulation (recorded after the code review).** Six students at batch 32 ran out of GPU memory (about
+  35 GB each), so `distill.py` splits each batch of 32 states into 4 chunks and accumulates (loss = KL summed over a
+  chunk's states divided by the full batch size), which gives the same gradient as one batch. The first launches died
+  before step 100 and were deleted; the second were stopped by the owner's decision to scale the data first. No student
+  was completed, so no consensus result exists.

@@ -93,12 +93,10 @@ def main():
     sched = torch.optim.lr_scheduler.LambdaLR(opt, lambda s: min(1.0, (s + 1) / WARMUP))
     out = Path(a.out) / a.name
     out.mkdir(parents=True, exist_ok=True)
-    log, t0, rolled = [], time.time(), []
+    log, t0, rolled = [], time.time(), []                    # rolled stays empty in the first phase: the student is P1, real-prefix states only
     for step in range(a.steps):
         if step % a.rollout_every == 0 and step > 0:
             rolled = rollout_states(student, d, rng, a.rollout_buildings)
-        elif step == 0:
-            rolled = []                                         # first phase: the student is P1, real-prefix states only
         half = BATCH // 2 if rolled else 0
         items = sample_real(d, rng, BATCH - half)
         if half:

@@ -77,4 +77,15 @@ the consensus step restart only on an explicit go.
 
 ## Record of changes before first scoring
 
-(none yet)
+Made 2026-11-02 after the code review, before any v2 model was scored.
+
+- **How "the same 17,100 steps" was reached.** Validator V2: `train_validator.py --epochs 1 --max-train 4377600`
+  (= 17,100 x 256, a random subset of the 7,054,324 v2 examples), one-cycle over those 17,100 steps. The flag
+  `--max-train` is documented in the script as for smoke runs; it is used here as the subset size. **Only 62% of the v2
+  examples are seen at all**, each once. The statement above that examples are "seen at most about once" is correct;
+  the intent that v2 draws on all 229,296 buildings holds in expectation (a random 62% of examples still spans every
+  building) but not literally every example.
+- **P1-v2:** `policy.py --epochs 1 --epoch-states 1104576` = 34,518 steps of 32 states, as in the pilot's schedule.
+- **Build:** 229,296 train buildings and 7,054,324 examples (some BuildingWorld cities have fewer than 20,000 usable
+  rows, so the total is below the 275,000 ceiling). Eval is byte-identical to the pilot's.
+- The consensus students' gradient accumulation is recorded in `consensus-preregistration.md`.
