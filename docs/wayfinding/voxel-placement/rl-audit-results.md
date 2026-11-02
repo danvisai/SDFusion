@@ -26,7 +26,7 @@ bad buildings in this setup, so by the pre-registered rule none of the RL readin
 - The random control was accepted as often as everything else. Footprint 17 was rejected in all five arms (the real
   building too), so a few footprints drive the "no" answers.
 - Validator agreement: the best pick was the highest validator score on 3 of 20 footprints (chance 0.20). The AUC of the
-  validator score for "could be real" (P1, RL-A, RL-B) was 0.30, below 0.5, from only 6 "no" answers; read it as noise,
+  validator score for "could be real" (P1, RL-A, RL-B) was 0.30, below 0.5, from 10 "no" answers (2 P1, 4 RL-A, 4 RL-B); read it as weak,
   not as evidence the validator is anti-correlated.
 - One answer was missing (footprint 13, building R0 was left unanswered, index c12); it is counted as not rated.
 
