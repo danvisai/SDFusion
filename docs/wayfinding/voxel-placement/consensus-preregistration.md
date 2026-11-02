@@ -101,4 +101,28 @@ If Stage A selects no candidate: write the result, commit, stop. After Stage B: 
 
 ## Record of changes before first scoring
 
-(none yet)
+Made 2026-11-02 after writing the code and recording the teacher KL matrix, before any student trained or any candidate
+was generated. Matrix: `consensus/teacher_kl.json` (800 dev real-prefix states, 100 buildings, 8 states each).
+
+- **Teacher KL matrix (nats, mean KL(row || column), pools of up to 64 legal blocks):**
+
+  | | P1 | RL | V |
+  |---|---|---|---|
+  | P1 | 0 | 3.87 | 0.82 |
+  | RL | 1.54 | 0 | 0.91 |
+  | V | 1.46 | 3.32 | 0 |
+
+  Mean entropy P1 3.16, RL 3.20, V 3.48 (maximum for these pools 4.10). The "other sources" gaps that A4(ii) compares
+  against are therefore P1 2.35, RL 1.23, V 2.39. **A4 thresholds are left unchanged** (consensus KL <= 0.10 and nearer
+  to each teacher than the others are). Risk noted: the teachers are 1 to 4 nats apart, so 0.10 against the consensus is
+  demanding and may fail for the sharper weight settings.
+- **Pools are 64 for the matrix too.** The pre-registration says teacher pools of up to 512 and training pools of 64;
+  the matrix and A4 use 64 so they are comparable with the students' loss.
+- **Test pool is 173 footprints, not "200".** 300 - 100 dev = 200, minus the 27 of the 39 audit footprints that fell in the
+  non-dev part (the two audits shared 1 footprint, and 12 fell in dev). `consensus/split.json` lists them.
+- **Learning rate schedule:** AdamW lr 1e-4 with a 100-step linear warm-up, then constant; gradient clip 1.0, weight
+  decay 0.01. Rollout refresh: 32 train buildings every 1,000 steps, students sample at N=1 from a pool of 512 legal
+  blocks (as in the policy step). The first 1,000 steps use real-prefix states only (the student is still P1).
+- **Cost measured in a smoke run:** about 1 s per step, so 4,000 steps is about 1.1 h per student before rollouts.
+- Dev generations use `generate.py --subset <dev ids> --policy <model> --rule area --n 1`.
+- Stage B code (the pair page) is not written yet; it depends on which candidate Stage A selects.

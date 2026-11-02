@@ -167,6 +167,7 @@ def main():
     ap.add_argument("--lam", type=float, default=0.0, help="novelty penalty weight")
     ap.add_argument("--beta", type=float, default=0.0, help="ground-cell bonus weight")
     ap.add_argument("--policy", default="", help="policy model.pt: proposals come from it instead of the size prior")
+    ap.add_argument("--subset", default="", help="JSON list of building ids to generate (default: all 300 generator-test footprints)")
     ap.add_argument("--novelty", default="", help="dir with novelty.pt and constants.json (needed for lam > 0 or any named arm)")
     a = ap.parse_args()
     dev = "cuda"
@@ -193,7 +194,8 @@ def main():
         nov.eval()
         reward = dict(consts, lam=a.lam, beta=a.beta, nov=nov)
         print("reward arm", a.name, "rule", a.rule, "lam", a.lam, "beta", a.beta, consts, flush=True)
-    chosen = pick_footprints(ev)[:a.limit or None]
+    chosen = np.array(json.loads(Path(a.subset).read_text())) if a.subset else pick_footprints(ev)
+    chosen = chosen[:a.limit or None]
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     rows, t0 = [], time.time()
