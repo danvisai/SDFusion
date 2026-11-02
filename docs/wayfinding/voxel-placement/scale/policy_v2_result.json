@@ -1,0 +1,26 @@
+{
+ "baseline": {
+  "n_eval": 2851,
+  "skipped_real_illegal": 1149,
+  "share_real_legal": 0.71275,
+  "mean_set_size": 116.56681866011925,
+  "random_top5": 0.05855134831685592,
+  "random_top1": 0.011745345075507278
+ },
+ "top1": 0.05997895475271835,
+ "top5": 0.22167660470010522,
+ "top5_ratio": 3.786020494361329,
+ "top1_ratio": 5.106614949763651,
+ "epochs": 1,
+ "batch": 32,
+ "lr": 0.0003,
+ "seed": 0,
+ "steps": 34518,
+ "train_seconds": 4961.226222038269,
+ "train_log": [
+  {
+   "epoch": 0,
+   "train_loss": 2.1332074706983617
+  }
+ ]
+}
