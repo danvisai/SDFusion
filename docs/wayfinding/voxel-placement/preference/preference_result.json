@@ -1,0 +1,60 @@
+{
+ "n_cards": 40,
+ "n_picked": 38,
+ "n_pairs": 134,
+ "n_footprints": 38,
+ "cv": {
+  "learned": {
+   "correct": 85,
+   "n": 134,
+   "accuracy": 0.6343283582089553,
+   "ci95": [
+    0.550095233757141,
+    0.7110741084443426
+   ]
+  },
+  "validator": {
+   "correct": 67,
+   "n": 134,
+   "accuracy": 0.5,
+   "ci95": [
+    0.4165289411016035,
+    0.5834710588983965
+   ]
+  },
+  "shorter": {
+   "correct": 71,
+   "n": 134,
+   "accuracy": 0.5298507462686567,
+   "ci95": [
+    0.445692493208826,
+    0.6123451383915037
+   ]
+  }
+ },
+ "gates": {
+  "E0": true,
+  "E1": true
+ },
+ "verdict": "PREFERENCE MODEL LEARNS",
+ "theta": {
+  "S1_max_height": -0.661873043388,
+  "S2_footprint_coverage": 0.28691304305680326,
+  "S3_components": 0.5217573662757624,
+  "S4_exposed_faces_per_cell": 0.8577947822623572,
+  "S5_share_in_blocks_ge16": -0.1911484573395471,
+  "S6_height_variance": -0.3830363313590797,
+  "S7_ground_contact_share": 0.688702083235581,
+  "S8_unsupported_below_share": -0.4445608704017806,
+  "validator_score": 1.1984943101660772
+ },
+ "in_sample_accuracy": 0.6940298507462687,
+ "mean_reward_by_arm_in_sample": {
+  "P1": 3.2664730230557906,
+  "P512": 3.2030924460130885,
+  "R0": 2.2157564171671202,
+  "RLA": 2.5466167330241407,
+  "RLB": 2.80501210670882,
+  "real": 3.4327119300969064
+ }
+}
