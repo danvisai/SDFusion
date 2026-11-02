@@ -36,6 +36,28 @@ def group_labels(h) -> np.ndarray:
     return np.where(key == "", np.char.add("legacy", sid.astype(str)), key)
 
 
+def sample_rows_v2(held_out: int, seed: int, bw_cap: int, legacy_cap: int = 0):
+    """Scale-up sampling (docs/wayfinding/voxel-placement/scale-preregistration.md): every row of the original
+    sources ("legacy*": NL, DE, JP), plus up to `bw_cap` rows per BuildingWorld city with >= MIN_GROUP_ROWS rows.
+    `legacy_cap` > 0 caps the original sources too (smoke runs only)."""
+    with h5py.File(DATA / "corpus_ledger.h5", "r") as led, h5py.File(DATA / "real.h5", "r") as h:
+        ledger_rows, flag = led["row"][:], led["held_out"][:]
+        group = group_labels(h)
+    pool = ledger_rows[flag == held_out]
+    names, counts = np.unique(group[pool], return_counts=True)
+    rng = np.random.default_rng(seed)
+    rows = []
+    for g, c in zip(names, counts):
+        legacy = g.startswith("legacy")
+        if not legacy and c < MIN_GROUP_ROWS:
+            continue
+        cap = legacy_cap if legacy else bw_cap
+        members = pool[group[pool] == g]
+        rows.append(np.sort(rng.choice(members, min(cap, c), replace=False)) if cap else members)
+    rows = np.sort(np.concatenate(rows))
+    return rows, group[rows], [str(g) for g in np.unique(group[rows])]
+
+
 def sample_rows(n: int, held_out: int, seed: int):
     """n rows with the given held_out flag, equal share per group of >= MIN_GROUP_ROWS rows (ledger rows only)."""
     with h5py.File(DATA / "corpus_ledger.h5", "r") as led, h5py.File(DATA / "real.h5", "r") as h:
@@ -120,9 +142,9 @@ def pass2(a):
     return out, skipped
 
 
-def build_split(name, n, held_out, seed, n_swaps, workers, out_dir):
+def build_split(name, n, held_out, seed, n_swaps, workers, out_dir, v2=None):
     t0 = time.time()
-    rows, grp, names = sample_rows(n, held_out, seed)
+    rows, grp, names = sample_rows_v2(held_out, seed, *v2) if v2 else sample_rows(n, held_out, seed)
     gid = np.array([names.index(g) for g in grp], np.int16)
     with Pool(workers) as p:
         res = p.map(pass1, [(int(r), seed * 7919 + int(r)) for r in rows], chunksize=8)
@@ -161,12 +183,16 @@ def main():
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=30)
     ap.add_argument("--splits", default="train,eval")
+    ap.add_argument("--scheme", choices=["equal", "v2"], default="equal", help="v2: all original rows + capped BuildingWorld (train split only)")
+    ap.add_argument("--bw-cap", type=int, default=20000, help="v2: rows per BuildingWorld city")
+    ap.add_argument("--legacy-cap", type=int, default=0, help="v2 smoke runs only: cap the original sources")
     a = ap.parse_args()
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     metas = {}
     if "train" in a.splits:
-        metas["train"] = build_split("train", a.n_train, 0, a.seed, 1, a.workers, out)
+        v2 = (a.bw_cap, a.legacy_cap) if a.scheme == "v2" else None
+        metas["train"] = build_split("train", a.n_train, 0, a.seed, 1, a.workers, out, v2)
     if "eval" in a.splits:
         metas["eval"] = build_split("eval", a.n_eval, 1, a.seed + 1, 7, a.workers, out)
     tr_rows, ev_rows = np.load(out / "train.npz")["row"], np.load(out / "eval.npz")["row"]

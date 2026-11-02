@@ -47,13 +47,13 @@ def find(legal, real):
 class Train(torch.utils.data.Dataset):
     """One item = a random state of a random train building: (footprint, prefix, [real, 15 legal others])."""
 
-    def __init__(self, d, seed):
-        self.d, self.seed = d, seed
+    def __init__(self, d, seed, n_states=0):
+        self.d, self.seed, self.n_states = d, seed, n_states
         self.buildings = np.nonzero(np.diff(d["offs"]) > 0)[0]
         self.rng = None
 
     def __len__(self):
-        return len(self.buildings) * STEPS_PER_BUILDING
+        return self.n_states or len(self.buildings) * STEPS_PER_BUILDING
 
     def __getitem__(self, _):
         if self.rng is None:
@@ -150,6 +150,7 @@ def main():
     ap.add_argument("--lr", type=float, default=3e-4)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--workers", type=int, default=12)
+    ap.add_argument("--epoch-states", type=int, default=0, help="states per epoch (default 8 per train building); scale-up runs fix the compute")
     ap.add_argument("--max-steps", type=int, default=0, help="smoke runs only")
     a = ap.parse_args()
     out = Path(a.out)
@@ -166,7 +167,7 @@ def main():
         return
     torch.manual_seed(a.seed)
     train = dict(np.load(Path(a.data) / "train.npz"))
-    ds = Train(train, a.seed)
+    ds = Train(train, a.seed, a.epoch_states)
     dl = torch.utils.data.DataLoader(ds, batch_size=a.batch, shuffle=False, drop_last=True, num_workers=a.workers,
                                      collate_fn=collate, persistent_workers=True, prefetch_factor=4)
     model = V.Validator().to(dev)
