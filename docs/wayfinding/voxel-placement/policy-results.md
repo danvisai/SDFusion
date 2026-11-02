@@ -44,6 +44,10 @@ allowed to choose.
   searched 15.3. The 3x to 4x inflation is the sign of search finding validator favourites, not a calibrated exploit
   measure.
 
+*Follow-up:* the whole-building human audit (`whole-building-audit-results.md`) found the owner accepted the searched
+buildings (19 of 20) about as often as the policy-only ones (18 of 20). The verdict above is about statistics, not human
+rejection.
+
 ## Statistics the first write-up left out
 
 Medians (real in brackets): height S1 policy N=1 10 [8], searched 16. Footprint coverage S2: policy N=1 1.00 [1.00],
