@@ -77,7 +77,7 @@ def main():
             draw(ax, fcells, blocks, (lo, hi))
             s = stats(blocks, fcells)
             ax.set_title(f"{title}\n{len(blocks)} blocks, height {s[0]:.0f}, parts {s[2]:.0f}, ground share {s[6]:.2f}", fontsize=10)
-    fig.suptitle("Same footprint and same volume: real vs placed by best-of-N (random footprints, not selected by outcome)", fontsize=12, y=0.998)
+    fig.suptitle("Same footprint and same volume: real vs generated (random footprints, not selected by outcome)", fontsize=12, y=0.998)
     fig.tight_layout(rect=(0, 0, 1, 0.985))
     fig.savefig(a.out)
     print("wrote", a.out)

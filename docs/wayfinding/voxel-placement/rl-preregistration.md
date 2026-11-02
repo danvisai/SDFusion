@@ -75,4 +75,5 @@ mitigation, starts only on a go.
 
 ## Record of changes before the first scoring
 
-(none yet)
+None to the gates. After scoring (not a change): the T0 gate compares the first 5 and last 5 iterations, but most of the
+rise happened inside the first 5, so T0 failed for both arms despite clear drift in evaluation. See `rl-results.md`.
