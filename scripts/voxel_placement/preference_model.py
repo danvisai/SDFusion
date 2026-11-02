@@ -37,8 +37,12 @@ def wilson(k, n, z=1.96):
     return float(c - h), float(c + h)
 
 
+def features_from(fcells, blocks, scores):
+    return np.array(stats8(blocks, fcells) + [float(np.mean(scores))])
+
+
 def features(ev, b, blocks, scores):
-    return np.array(stats8(blocks, L.footprint_cells(ev["fp"][b])) + [float(np.mean(scores))])
+    return features_from(L.footprint_cells(ev["fp"][b]), blocks, scores)
 
 
 def collect(ev, root):
