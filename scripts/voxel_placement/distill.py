@@ -23,7 +23,7 @@ from scripts.voxel_placement import generate as G  # noqa: E402
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import policy as P  # noqa: E402
 
-STEPS, BATCH, LR, WARMUP, ROLLOUT_EVERY, ROLLOUT_BUILDINGS, CLIP = 4000, 32, 1e-4, 100, 1000, 32, 1.0
+STEPS, BATCH, LR, WARMUP, ROLLOUT_EVERY, ROLLOUT_BUILDINGS, CLIP, ACCUM = 4000, 32, 1e-4, 100, 1000, 32, 1.0, 4
 
 
 def rollout(student, d, b, rng):
@@ -102,17 +102,20 @@ def main():
         items = sample_real(d, rng, BATCH - half)
         if half:
             items += [rolled[i] for i in rng.choice(len(rolled), half, replace=len(rolled) < half)]
-        fp, prefix, pad, cands, mask = C.batch_tensors(d, items, rng)
-        lp = {k: C.masked_logp(z, mask) for k, z in teachers.logits(fp, prefix, pad, cands).items()}
-        target = C.consensus_logp(lp, a.w, mask) if len(which) > 1 else lp[which[0]]
         student.train()
-        loss = C.kl(target, C.masked_logp(P.logits(student, fp, prefix, pad, cands), mask), mask).mean()
         opt.zero_grad(set_to_none=True)
-        loss.backward()
+        step_loss = 0.0
+        for chunk in np.array_split(np.arange(len(items)), ACCUM):          # same gradient as one batch, a fraction of the memory
+            fp, prefix, pad, cands, mask = C.batch_tensors(d, [items[i] for i in chunk], rng)
+            lp = {k: C.masked_logp(z, mask) for k, z in teachers.logits(fp, prefix, pad, cands).items()}
+            target = C.consensus_logp(lp, a.w, mask) if len(which) > 1 else lp[which[0]]
+            loss = C.kl(target, C.masked_logp(P.logits(student, fp, prefix, pad, cands), mask), mask).sum() / len(items)
+            loss.backward()
+            step_loss += loss.item()
         torch.nn.utils.clip_grad_norm_(student.parameters(), CLIP)
         opt.step()
         sched.step()
-        log.append(loss.item())
+        log.append(step_loss)
         if (step + 1) % 100 == 0:
             print(f"[{a.name}] step {step + 1}/{a.steps} kl {np.mean(log[-100:]):.4f} {time.time() - t0:.0f}s", flush=True)
     torch.save(student.state_dict(), out / "model.pt")
