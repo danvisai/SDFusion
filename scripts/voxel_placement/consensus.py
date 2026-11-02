@@ -18,7 +18,6 @@ import numpy as np
 import torch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import policy as P  # noqa: E402
 from scripts.voxel_placement import validator as V  # noqa: E402
 from scripts.voxel_placement.generate import pick_footprints  # noqa: E402
@@ -107,6 +106,12 @@ def split_files(ev, root):
     return dict(dev=dev, test=test, used_in_audits=sorted(used), n_chosen=len(chosen))
 
 
+def state_at(d, b, k):
+    """(building, prefix pieces, legal blocks) before the k-th real piece of building b, or None with fewer than 2 legal blocks."""
+    pcs, legal = P.state(d, b, k)
+    return (b, pcs[-V.MAX_PREFIX:], legal) if len(legal) >= 2 else None
+
+
 def real_states(ev, buildings, per_building, rng):
     """Items (building, prefix pieces, legal blocks) at random positions of the real build sequences."""
     items = []
@@ -114,10 +119,7 @@ def real_states(ev, buildings, per_building, rng):
         n = int(ev["offs"][b + 1] - ev["offs"][b])
         if n < 1:
             continue
-        for k in rng.choice(n, min(per_building, n), replace=False):
-            pcs, legal = P.state(ev, b, int(k))
-            if len(legal) >= 2:
-                items.append((b, pcs[-V.MAX_PREFIX:], legal))
+        items += [it for k in rng.choice(n, min(per_building, n), replace=False) if (it := state_at(ev, b, int(k)))]
     return items
 
 

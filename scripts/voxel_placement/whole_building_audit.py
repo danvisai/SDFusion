@@ -25,7 +25,7 @@ from sklearn.metrics import roc_auc_score  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
-from scripts.voxel_placement.human_audit import PAGE, fill_page  # noqa: E402
+from scripts.voxel_placement.human_audit import fill_page  # noqa: E402
 from scripts.voxel_placement.render_generated import draw  # noqa: E402
 
 N_FOOTPRINTS, MIN_REAL_BLOCKS = 20, 10
@@ -35,14 +35,14 @@ LETTERS = "ABCDE"
 SUITES = {
     "wb": dict(arms=("real", "P1", "P512", "R0"), src={"P1": ("pol", "gen_P_N1.pkl"), "P512": ("pol", "gen_P_N512.pkl"), "R0": ("mit", "gen_R0_N1.pkl")},
                seed=0, prefix="wb", test=("P512",), ref="P1", version="wb_audit_v1", title="Building audit, whole buildings",
-               verdicts=("HUMANS DISAGREE WITH THE VALIDATOR", "HUMANS ACCEPT SEARCHED BUILDINGS"), auc_arms=("P1", "P512"), what="four"),
+               verdicts=("HUMANS DISAGREE WITH THE VALIDATOR", "HUMANS ACCEPT SEARCHED BUILDINGS"), auc_arms=("P1", "P512")),
     "rl": dict(arms=("real", "P1", "RLA", "RLB", "R0"),
                src={"P1": ("pol", "gen_P_N1.pkl"), "RLA": ("rl", "gen_RLA_N1.pkl"), "RLB": ("rl", "gen_RLB_N1.pkl"), "R0": ("mit", "gen_R0_N1.pkl")},
                seed=2, prefix="rl", test=("RLA", "RLB"), ref="P1", version="rl_audit_v1", title="Building audit, trained policies",
-               verdicts=("HUMANS REJECT RL BUILDINGS", "HUMANS ACCEPT RL BUILDINGS"), auc_arms=("P1", "RLA", "RLB"), what="five"),
+               verdicts=("HUMANS REJECT RL BUILDINGS", "HUMANS ACCEPT RL BUILDINGS"), auc_arms=("P1", "RLA", "RLB")),
 }
 INSTRUMENT_REAL, INSTRUMENT_GAP, DISAGREE_DROP, ACCEPT_DROP = 0.70, 0.30, 0.20, 0.10
-INTRO = """Each card shows one footprint (tan on the ground) built {what} different ways, with the same amount of building
+INTRO = """Each card shows one footprint (tan on the ground) built {n} different ways, with the same amount of building
 volume. Judge each building on its own: could it be a real building? Then pick the one that looks best, or say you
 can't pick. No scores or counts are shown. Answers are saved in this browser as you go."""
 
@@ -100,7 +100,7 @@ def build(a):
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     pre = su["prefix"]
-    (out / f"{pre}_audit.html").write_text(fill_page("".join(cards), N_FOOTPRINTS * (len(ARMS) + 1), su["title"], INTRO.format(what=su["what"]), su["version"]))
+    (out / f"{pre}_audit.html").write_text(fill_page("".join(cards), N_FOOTPRINTS * (len(ARMS) + 1), su["title"], INTRO.format(n=len(ARMS)), su["version"]))
     (out / f"{pre}_key.json").write_text(json.dumps(key, indent=1))
     print("wrote", out / f"{pre}_audit.html")
 

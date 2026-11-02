@@ -22,6 +22,7 @@ from scripts.voxel_placement import consensus as C  # noqa: E402
 from scripts.voxel_placement import generate as G  # noqa: E402
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
 from scripts.voxel_placement import policy as P  # noqa: E402
+from scripts.voxel_placement import validator as V  # noqa: E402
 
 STEPS, BATCH, LR, WARMUP, ROLLOUT_EVERY, ROLLOUT_BUILDINGS, CLIP, ACCUM = 4000, 32, 1e-4, 100, 1000, 32, 1.0, 4
 
@@ -39,7 +40,7 @@ def rollout(student, d, b, rng):
         if len(legal) == 0:
             break
         if len(legal) >= 2:
-            out.append((b, blocks[max(0, t - 512):t].copy(), legal))
+            out.append((b, blocks[max(0, t - V.MAX_PREFIX):t].copy(), legal))
         blk = G.propose_policy(pos, lambda pool: G.score(student, fp, blocks[:t], pool), 1, rng)[0]
         L.paint(occ, blk)
         blocks[t] = blk
@@ -63,9 +64,9 @@ def sample_real(d, rng, n):
     while len(out) < n:
         b = int(rng.choice(pool))
         k = int(rng.integers(0, int(d["offs"][b + 1] - d["offs"][b])))
-        pcs, legal = P.state(d, b, k)
-        if len(legal) >= 2:
-            out.append((b, pcs[-512:], legal))
+        item = C.state_at(d, b, k)
+        if item:
+            out.append(item)
     return out
 
 
