@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 
 GC = 16                       # cells per axis
+TAPER_MIN = 0.2               # rule "taper": a block's supporting layer must hold this share of the ground layer's cells
 COVER_FIRST = 0.9             # rule "cover": nothing above the ground layer until this share of the footprint is built on
 SIZES = (1, 2, 4, 8)          # block sizes in cells (4, 8, 16, 32 voxels)
 
@@ -36,11 +37,15 @@ def legal_positions(fcells, occ, rule="pilot"):
     rule "area": ground, or at least half of the block's base cells have an occupied cell directly below (the
     reward-mitigation support-area rule; lateral neighbours no longer support a block).
     rule "cover": the area rule, and no block above the ground layer until COVER_FIRST of the footprint cells are built
-    on at ground level (real buildings cover 0.96 to 1.0 of their footprint at the 1st percentile)."""
+    on at ground level (real buildings cover 0.96 to 1.0 of their footprint at the 1st percentile).
+    rule "taper": the cover rule, and a block above the ground layer needs the layer directly below its base to hold at
+    least TAPER_MIN of the ground layer's cells, so no spire can stand on a thin column (96.3% of real buildings satisfy
+    this in every layer)."""
     s3 = _sat3(occ)
     s2 = np.zeros((GC + 1, GC + 1), np.int32)
     s2[1:, 1:] = fcells.astype(np.int32).cumsum(0).cumsum(1)
-    covered = rule == "cover" and (occ[:, 0, :] & fcells).sum() >= COVER_FIRST * fcells.sum()
+    covered = rule in ("cover", "taper") and (occ[:, 0, :] & fcells).sum() >= COVER_FIRST * fcells.sum()
+    layer = occ.sum((0, 2))                                  # occupied cells per height layer
     out = {}
     for s in SIZES:
         n = GC // s
@@ -61,6 +66,10 @@ def legal_positions(fcells, occ, rule="pilot"):
         elif rule == "cover":
             base = _box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s)
             ok = inside & free & ((J == 0) | ((J > 0) & (2 * base >= s * s) & covered))
+        elif rule == "taper":
+            base = _box(s3, I, I + s, np.maximum(J - 1, 0), J, K, K + s)
+            wide = layer[np.maximum(J - 1, 0)] >= TAPER_MIN * layer[0]
+            ok = inside & free & ((J == 0) | ((J > 0) & (2 * base >= s * s) & covered & wide))
         else:
             raise ValueError(rule)
         out[s] = np.stack([I[ok], J[ok], K[ok]], axis=1)

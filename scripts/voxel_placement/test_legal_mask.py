@@ -142,5 +142,32 @@ class CoverRuleTests(unittest.TestCase):
         self.assertGreater(sum(len(p) for p in pos.values()), 0)
 
 
+class TaperRuleTests(unittest.TestCase):
+    def setUp(self):
+        self.fc = np.zeros((L.GC, L.GC), bool)
+        self.fc[2:10, 2:10] = True                      # 64 footprint cells
+        self.occ = np.zeros((L.GC,) * 3, bool)
+        self.occ[2:10, 0, 2:10] = True                  # ground fully built
+
+    def upper_at(self, pos, j):
+        return sum(int((p[:, 1] == j).sum()) for p in pos.values())
+
+    def test_spire_cannot_rise_from_thin_column(self):
+        self.occ[2, 1, 2] = True                        # layer 1 holds 1 cell of 64 (< 0.2)
+        cover = L.legal_positions(self.fc, self.occ, "cover")
+        taper = L.legal_positions(self.fc, self.occ, "taper")
+        self.assertGreater(self.upper_at(cover, 2), 0)
+        self.assertEqual(self.upper_at(taper, 2), 0)
+        self.assertGreater(self.upper_at(taper, 1), 0)  # the thin layer can still be widened
+
+    def test_wide_layer_allows_next_layer(self):
+        self.occ[2:7, 1, 2:7] = True                    # 25 of 64 cells (>= 0.2)
+        cover = L.legal_positions(self.fc, self.occ, "cover")
+        taper = L.legal_positions(self.fc, self.occ, "taper")
+        self.assertGreater(self.upper_at(taper, 2), 0)
+        for s in L.SIZES:
+            np.testing.assert_array_equal(cover[s], taper[s])
+
+
 if __name__ == "__main__":
     unittest.main()

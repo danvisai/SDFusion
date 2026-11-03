@@ -163,7 +163,7 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--limit", type=int, default=0, help="smoke runs only")
     ap.add_argument("--name", default="", help="reward arm label; empty = the validator-only baseline")
-    ap.add_argument("--rule", default="pilot", choices=["pilot", "area", "cover"])
+    ap.add_argument("--rule", default="pilot", choices=["pilot", "area", "cover", "taper"])
     ap.add_argument("--lam", type=float, default=0.0, help="novelty penalty weight")
     ap.add_argument("--beta", type=float, default=0.0, help="ground-cell bonus weight")
     ap.add_argument("--policy", default="", help="policy model.pt: proposals come from it instead of the size prior")
