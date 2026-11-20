@@ -57,7 +57,7 @@ def score(model, fp, prefix, cands, dev="cuda", amp=True):
         is_cand = torch.zeros_like(pad)
         is_cand[:, -1] = True
         with torch.autocast("cuda", dtype=torch.bfloat16, enabled=amp):
-            z = model(fp_t.expand(n, -1, -1), blocks, pad, is_cand)
+            z = model(fp_t.unsqueeze(0).expand(n, *fp_t.shape), blocks, pad, is_cand)
         out.append(z.float().cpu().numpy())
     return np.concatenate(out)
 

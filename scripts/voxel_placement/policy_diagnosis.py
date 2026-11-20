@@ -23,6 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from scripts.voxel_placement import closeness as C  # noqa: E402
 from scripts.voxel_placement import generate as G  # noqa: E402
 from scripts.voxel_placement import legal_mask as L  # noqa: E402
+from scripts.voxel_placement import policy as PL  # noqa: E402
 from scripts.voxel_placement import validator as V  # noqa: E402
 from scripts.voxel_placement.analyze_tournament import extrude_grid, generator_test_footprints, paired, real_pieces  # noqa: E402
 
@@ -42,7 +43,7 @@ def own_iou(a, b):
 
 
 @torch.no_grad()
-def rollout(policy, fp, budget, rng, temp):
+def rollout(policy, fp, budget, rng, temp, plane=None):
     """generate.generate with no validator: pool of up to POOL uniform legal blocks, one drawn from softmax(policy / temp) (argmax if temp = 0)."""
     fcells = L.footprint_cells(fp)
     occ = np.zeros((L.GC,) * 3, bool)
@@ -54,7 +55,7 @@ def rollout(policy, fp, budget, rng, temp):
             break
         if len(pool) > G.POOL:
             pool = pool[rng.choice(len(pool), G.POOL, replace=False)]
-        lg = G.score(policy, fp, blocks[:t], pool).astype(np.float64)
+        lg = G.score(policy, fp if plane is None else plane, blocks[:t], pool).astype(np.float64)
         if temp == 0:
             pick = int(np.argmax(lg))
         else:
@@ -67,28 +68,40 @@ def rollout(policy, fp, budget, rng, temp):
     return blocks[:t].copy(), vol >= budget
 
 
-def load_policy(path, dev="cuda"):
-    m = V.Validator().to(dev)
+def load_policy(path, dev="cuda", fp_channels=1):
+    m = V.Validator(fp_channels=fp_channels).to(dev)
     m.load_state_dict(torch.load(path, map_location=dev))
     return m.eval()
 
 
+def profiles(ev, kind, regressor=None):
+    """[N, 16, 16] column heights (cells) handed to a height-conditioned policy: the real ones, or the volume-consistent regressor prediction."""
+    from scripts.voxel_placement import height_regressor as HR
+    if kind == "real":
+        return HR.column_heights(ev["pcs"], ev["offs"])[0]
+    return HR.predicted_profiles(regressor or HR.VP / "height_reg/R229_s0.pt")
+
+
 def cmd_rollout(a):
     ev = dict(np.load(Path(a.data) / "eval.npz"))
-    pol = load_policy(a.policy)
+    cond = a.profile != "none"
+    pol = load_policy(a.policy, fp_channels=2 if cond else 1)
+    prof = profiles(ev, a.profile, a.regressor) if cond else None
     pop = population(ev)
     assert len(pop) == 192, f"population is {len(pop)}, expected 192"
     rows, t0 = [], time.time()
     for n, b in enumerate(pop):
         real = real_pieces(ev, b)
         budget = G_budget(real)
-        blocks, complete = rollout(pol, ev["fp"][b], budget, np.random.default_rng([SEED_OFFSET, b]), a.temp)
-        rows.append(dict(building=b, budget=budget, blocks=blocks, complete=complete))
+        plane = None if prof is None else PL.height_plane(ev["fp"][b], prof[b])
+        for draw in range(a.draws):
+            blocks, complete = rollout(pol, ev["fp"][b], budget, np.random.default_rng([SEED_OFFSET + draw, b]), a.temp, plane)
+            rows.append(dict(building=b, draw=draw, budget=budget, blocks=blocks, complete=complete))
         if (n + 1) % 16 == 0:
             print(f"[{a.name}] {n + 1}/{len(pop)} {time.time() - t0:.0f}s", flush=True)
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
-    pickle.dump(dict(name=a.name, policy=a.policy, temp=a.temp, rows=rows), open(out / f"roll_{a.name}.pkl", "wb"))
+    pickle.dump(dict(name=a.name, policy=a.policy, temp=a.temp, profile=a.profile, draws=a.draws, rows=rows), open(out / f"roll_{a.name}.pkl", "wb"))
     print("done", time.time() - t0, flush=True)
 
 
@@ -192,6 +205,8 @@ def cmd_report(a):
     arms, rolls = {}, {}
     for f in sorted(Path(a.out).glob("roll_*.pkl")):
         d = pickle.load(open(f, "rb"))
+        if d.get("draws", 1) != 1:                                    # multi-draw arms are scored by analyze_height_conditioning.py
+            continue
         assert [r["building"] for r in d["rows"]] == pop, f"{f.name}: footprints differ"
         rolls[d["name"]] = d
     for name, d in rolls.items():
@@ -232,6 +247,9 @@ def main():
     ap.add_argument("--policy", default="")
     ap.add_argument("--temp", type=float, default=1.0)
     ap.add_argument("--name", default="")
+    ap.add_argument("--profile", choices=["none", "pred", "real"], default="none", help="height plane given to a height-conditioned policy")
+    ap.add_argument("--regressor", default="", help="height regressor weights for --profile pred (default R229 seed 0)")
+    ap.add_argument("--draws", type=int, default=1, help="rollouts per building (seed offset SEED_OFFSET + draw)")
     a = ap.parse_args()
     {"rollout": cmd_rollout, "knn": cmd_knn, "agree": cmd_agree, "report": cmd_report}[a.cmd](a)
 

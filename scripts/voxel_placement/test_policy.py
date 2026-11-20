@@ -71,5 +71,43 @@ class ProposalTest(unittest.TestCase):
         self.assertTrue((cands[:, 3] == 4).all())
 
 
+class HeightPlaneTest(unittest.TestCase):
+    def test_plane_holds_the_column_heights_of_the_pieces(self):
+        from scripts.voxel_placement.height_regressor import column_heights
+        d = _data()
+        h, _ = column_heights(d["pcs"], d["offs"])
+        self.assertEqual(h[0, 0, 0], 4)                                 # two 2-cell blocks stacked at (0, 0)
+        self.assertEqual(h[0, 2, 0], 2)
+        plane = P.height_plane(d["fp"][0], h[0])
+        self.assertEqual(plane.shape, (2, 64, 64))
+        self.assertTrue((plane[0] == d["fp"][0]).all())
+        self.assertAlmostEqual(float(plane[1, 0, 0]), h[0, 0, 0] / 16.0)
+        self.assertTrue((plane[1][~d["fp"][0]] == 0).all())             # nothing outside the footprint
+        self.assertAlmostEqual(float(plane[1, 3, 3]), float(plane[1, 0, 0]))   # constant over a 4 x 4 cell
+
+    def test_conditioned_item_and_model_run(self):
+        import torch
+        from scripts.voxel_placement import validator as V
+        d = _data()
+        h = np.full((1, 16, 16), 2, np.int16)
+        fp, prefix, cands = P.Train(d, 0, 4, h)[0]
+        self.assertEqual(fp.shape, (2, 64, 64))
+        fp_t, prefix_t, pad, c = P.collate([(fp, prefix, cands)])
+        model = V.Validator(fp_channels=2)
+        z = model(fp_t.repeat_interleave(16, 0), torch.cat([prefix_t.repeat_interleave(16, 0), c.reshape(16, 1, 4)], 1),
+                  torch.zeros(16, prefix_t.shape[1] + 1, dtype=torch.bool), torch.cat([torch.zeros(16, prefix_t.shape[1], dtype=torch.bool), torch.ones(16, 1, dtype=torch.bool)], 1))
+        self.assertEqual(tuple(z.shape), (16,))
+
+    def test_score_accepts_a_two_channel_plane(self):
+        import torch
+        from scripts.voxel_placement import validator as V
+        d = _data()
+        plane = P.height_plane(d["fp"][0], np.full((16, 16), 2))
+        model = V.Validator(fp_channels=2).to("cuda").eval()
+        _, legal = P.state(d, 0, 2)
+        z = G.score(model, plane, d["pcs"][:2], legal[:5], amp=False)
+        self.assertEqual(z.shape, (5,))
+
+
 if __name__ == "__main__":
     unittest.main()

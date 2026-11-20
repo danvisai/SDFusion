@@ -165,6 +165,16 @@ def predict(model, d, idx, dev="cuda"):
     return np.concatenate(out)
 
 
+def predicted_profiles(weights, dev="cuda"):
+    """[N, 16, 16] volume-consistent rounded heights of one trained regressor for every pilot eval building (what a deployed agent would be given)."""
+    names = json.loads((VP / "pilot_v2/meta.json").read_text())["train"]["groups"]
+    eval_names = json.loads((VP / "pilot/meta.json").read_text())["eval"]["groups"]
+    te = prepare(VP / "pilot/eval.npz", eval_names, names)
+    model = HeightNet().to(dev)
+    model.load_state_dict(torch.load(weights, map_location=dev))
+    return finalize(predict(model, te, np.arange(len(te["fc"])), dev), te["fc"], te["budget"])
+
+
 def height_error(h_pred, d, idx):
     """Per building: mean over footprint-and-occupied columns of |predicted - real height|, in cells."""
     m = d["mask"][idx]
