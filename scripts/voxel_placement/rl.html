@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Tournament RL Live</title>
+<style>
+:root{--bg:#0f1218;--card:#181d27;--ink:#e6e9ef;--mut:#8b93a3;--line:#2a3140;--a:#4f8cff;--b:#f59e0b;--win:#34d399;--bad:#f87171}
+@media (prefers-color-scheme: light){:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2030;--mut:#5d6578;--line:#dde1ea}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:16px}
+h1{font-size:18px;margin:0 0 2px}.sub{color:var(--mut);margin-bottom:10px}
+.kpis{display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.kpi{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 12px;min-width:130px}
+.kpi b{display:block;font-size:20px}.kpi span{color:var(--mut);font-size:12px}
+.top{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{font-size:13px;margin:0 0 6px;color:var(--mut);font-weight:600}
+canvas{width:100%;display:block}
+.tabs{display:flex;gap:6px;margin:12px 0 8px;flex-wrap:wrap;align-items:center}
+button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button.on{border-color:var(--a);color:var(--a)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:10px}
+.ag{padding:6px;position:relative}.ag.win{border-color:var(--win);box-shadow:0 0 0 1px var(--win)}
+.meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.crown{color:var(--win);font-weight:700}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+.win .bar i{background:var(--win)}
+.legend{font-size:12px;color:var(--mut);display:flex;gap:12px;margin-top:4px;flex-wrap:wrap}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+.film{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:8px}
+.film .ag{cursor:pointer}.film .ag.sel{border-color:var(--a)}
+</style></head><body>
+<h1>Tournament RL, live</h1>
+<div class="sub" id="sub">waiting for the first iteration...</div>
+<div class="kpis" id="kpis"></div>
+<div class="top">
+  <div class="card"><h2>Reward: mean closeness R of the 16 agents per footprint (higher is better)</h2><canvas id="c1" height="210"></canvas>
+    <div class="legend"><span><b style="background:var(--a)"></b>training footprints</span><span><b style="background:var(--win)"></b>held-out watch footprints</span><span><b style="background:var(--b)"></b>untouched P1 (iteration -1)</span></div></div>
+  <div class="card"><h2>What the agents are learning to do</h2><canvas id="c2" height="210"></canvas>
+    <div class="legend"><span><b style="background:var(--a)"></b>mean height (fraction of 16 cells)</span><span><b style="background:var(--b)"></b>KL to P1 (x10)</span><span><b style="background:var(--bad)"></b>spread of R inside a group (x10)</span></div></div>
+</div>
+<div class="tabs" id="tabs"></div>
+<h2 class="sub" style="margin:4px 0">Watch group: the same held-out footprint, 6 agents, current generation (ranked by R)</h2>
+<div class="grid" id="grid"></div>
+<h2 class="sub" style="margin:12px 0 4px">Best agent of each generation on this footprint (click one to look at it)</h2>
+<div class="film" id="film"></div>
+<p class="sub">Each generation: 4 training footprints x 16 agents build a whole building from the policy. The agent whose finished building is closest to real buildings with a similar footprint (max IoU over 50 aligned targets) gets the highest advantage within its group. The watch group plays footprints the policy never trains on; it makes no gradient. Nothing here is evidence of a better generator until the final scoring on 300 held-out footprints.</p>
+<script>
+const $=s=>document.querySelector(s);const BUILD='2026-11-19 rl';
+function showErr(m){const e=$('#sub');if(e)e.textContent='page error: '+m+' ('+BUILD+')'}
+window.addEventListener('error',ev=>showErr(ev.message+' @'+ev.lineno));window.addEventListener('unhandledrejection',ev=>showErr(String(ev.reason)));
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let live=null,gens=null,fi=0,selGen=null,t0=performance.now(),lastIter=-99,lastGensIter=-99;
+function iso(ctx,blocks,cells,W,H,upto){
+  ctx.clearRect(0,0,W,H);const k=W/150,ox=W/2,oy=H*0.66-32*k;
+  const P=(x,y,z)=>[ox+(x-z)*k*0.866,oy+(x+z)*k*0.5-y*k];
+  const poly=(pts,col)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=col;ctx.fill()};
+  cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;poly([P(x,0,z),P(x+4,0,z),P(x+4,0,z+4),P(x,0,z+4)],'rgba(130,140,160,.22)')}}));
+  const bs=blocks.slice(0,upto).slice().sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
+  for(const [x,y,z,s] of bs){const h=210-y*1.2;
+    poly([P(x,y+s,z),P(x+s,y+s,z),P(x+s,y+s,z+s),P(x,y+s,z+s)],`hsl(${h},55%,64%)`);
+    poly([P(x,y,z+s),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x,y+s,z+s)],`hsl(${h},55%,44%)`);
+    poly([P(x+s,y,z),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x+s,y+s,z)],`hsl(${h},55%,34%)`);}
+}
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1,h=+c.getAttribute('height');c.width=Math.round(r.width*d);c.height=Math.round(h*d);c.getContext('2d').setTransform(d,0,0,d,0,0);return [r.width,h]}
+function chart(id,series,opts={}){const c=$(id),[W,H]=size(c),ctx=c.getContext('2d');ctx.clearRect(0,0,W,H);
+  const pts=series.flatMap(s=>s.p);if(!pts.length)return;const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]);
+  const x0=Math.min(...xs),x1=Math.max(...xs,x0+1),lo=opts.lo??Math.min(...ys)-.01,hi=opts.hi??Math.max(...ys)+.01,m=36;
+  const X=x=>m+(x-x0)/(x1-x0)*(W-m-8),Y=y=>H-20-(y-lo)/(hi-lo||1)*(H-32);
+  ctx.strokeStyle=css('--line');ctx.fillStyle=css('--mut');ctx.font='11px system-ui';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);ctx.beginPath();ctx.moveTo(m,y);ctx.lineTo(W-8,y);ctx.stroke();ctx.fillText(v.toFixed(2),2,y+4)}
+  ctx.fillText('generation',W/2-20,H-4);
+  for(const s of series){if(s.hline!==undefined){ctx.setLineDash([5,4]);ctx.strokeStyle=s.col;ctx.beginPath();ctx.moveTo(m,Y(s.hline));ctx.lineTo(W-8,Y(s.hline));ctx.stroke();ctx.setLineDash([]);continue}
+    ctx.strokeStyle=s.col;ctx.lineWidth=2;ctx.beginPath();s.p.forEach((p,j)=>j?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke();
+    ctx.fillStyle=s.col;s.p.forEach(p=>{ctx.beginPath();ctx.arc(X(p[0]),Y(p[1]),2.2,0,7);ctx.fill()})}}
+function kpis(){const h=live.history,base=h.find(r=>r.iter===-1),tr=h.filter(r=>r.iter>=0),last=tr[tr.length-1];
+  const fmt=(v,d=3)=>v===undefined?'-':v.toFixed(d);const gain=last&&base?last.mean_group_R-base.mean_group_R:null;
+  const k=[['generation',(last?last.iter+1:0)+' / '+live.meta.iters],['R now (train)',fmt(last&&last.mean_group_R)],['R before training',fmt(base&&base.mean_group_R)],
+    ['gain',gain===null?'-':(gain>=0?'+':'')+gain.toFixed(3)],['KL to P1',fmt(last&&last.mean_kl)],['elapsed',last?Math.round(last.seconds/60)+' min':'-']];
+  $('#kpis').innerHTML=k.map(([n,v])=>`<div class="kpi"><b>${v}</b><span>${n}</span></div>`).join('')}
+function charts(){const tr=live.history.filter(r=>r.iter>=0),base=live.history.find(r=>r.iter===-1);
+  chart('#c1',[...(base?[{hline:base.mean_group_R,col:css('--b'),p:[]}]:[]),{col:css('--a'),p:tr.map(r=>[r.iter,r.mean_group_R])},{col:css('--win'),p:tr.map(r=>[r.iter,r.watch_mean_R])}]);
+  chart('#c2',[{col:css('--a'),p:tr.map(r=>[r.iter,r.height/16])},{col:css('--b'),p:tr.map(r=>[r.iter,(r.mean_kl||0)*10])},{col:css('--bad'),p:tr.map(r=>[r.iter,r.mean_group_std_R*10])}],{lo:0})}
+function tabs(){const t=$('#tabs');t.innerHTML='<span class="sub" style="margin:0">watch footprint</span>';live.watch.forEach((f,i)=>{const b=document.createElement('button');b.textContent='#'+f.building;b.className=i===fi?'on':'';b.onclick=()=>{fi=i;selGen=null;t0=performance.now();build();tabs();film()};t.appendChild(b)});
+  const r=document.createElement('button');r.textContent='replay';r.onclick=()=>t0=performance.now();t.appendChild(r)}
+function card(host,title,h,cls=''){const d=document.createElement('div');d.className='card ag '+cls;d.innerHTML=`<div class="meta"><span>${title}</span><span class="sc"></span></div><canvas height="${h}"></canvas><div class="bar"><i></i></div>`;host.appendChild(d);d._c=d.querySelector('canvas');[d._w,d._h]=size(d._c);return d}
+function build(){const f=live.watch[fi],g=$('#grid');g.innerHTML='';const els=[];
+  const real=card(g,'real building',180);real._b=f.real;real.querySelector('.sc').textContent=f.real.length+' pieces';real.querySelector('.bar').remove();els.push(real);
+  f.agents.forEach((a,i)=>{const d=card(g,'agent '+(i+1),180,i===0?'win':'');d._b=a.blocks;d._a=a;d._i=i;els.push(d)});g._els=els;g._built=live.iter+'|'+fi}
+function film(){const el=$('#film');el.innerHTML='';if(!gens)return;const f=live.watch[fi],all=gens.gens.map(g=>({iter:g.iter,f:g.footprints[fi]}));
+  const pick=all.length<=10?all:Array.from({length:10},(_,i)=>all[Math.round(i*(all.length-1)/9)]);
+  pick.forEach(p=>{const d=card(el,p.iter<0?'untouched P1':'gen '+(p.iter+1),110,p.iter===selGen?'sel':'');d.querySelector('.sc').textContent='R '+p.f.best_R.toFixed(3);d.querySelector('.bar').remove();
+    iso(d._c.getContext('2d'),p.f.best,f.cells,d._w,d._h,p.f.best.length);d.onclick=()=>{selGen=p.iter;showGen(p)};});}
+function showGen(p){const f=live.watch[fi],g=$('#grid');g._els&&g._els[1]&&(g._els[1]._pinned=p);film()}
+function frame(){requestAnimationFrame(frame);if(!live||!live.watch||!live.watch.length)return;const g=$('#grid');if(!g._els)return;const f=live.watch[fi];
+  const el=(performance.now()-t0)/1000,rate=60,maxN=Math.max(...f.agents.map(a=>a.blocks.length));
+  g._els.forEach(d=>{const n=d._b.length,upto=d._a?Math.min(n,Math.floor(el*rate*n/maxN)):n;if(d._upto===upto&&d._built===g._built)return;d._upto=upto;d._built=g._built;
+    iso(d._c.getContext('2d'),d._b,f.cells,d._w,d._h,upto);
+    if(d._a)d.querySelector('.sc').innerHTML=upto>=n?(d._i===0?'<span class="crown">winner </span>':'')+'R '+d._a.R.toFixed(3):upto+'/'+n;
+    if(d._a){const b=d.querySelector('.bar i');b&&(b.style.width=(upto>=n?d._a.R*100:0)+'%')}})}
+async function poll(){try{const r=await fetch('rl_live.json?'+Date.now());live=await r.json();
+  if(live.iter!==lastIter){const first=lastIter===-99;lastIter=live.iter;kpis();charts();if(first){tabs()}build();t0=performance.now();
+    try{gens=await (await fetch('rl_gens.json?'+Date.now())).json()}catch(e){}film();
+    const tr=live.history.filter(x=>x.iter>=0);$('#sub').textContent=`generation ${live.iter+1} of ${live.meta.iters}, updated ${new Date(live.updated*1000).toLocaleTimeString()}, ${live.meta.agents} agents per footprint, start policy P1, beta ${live.meta.beta}, ${live.meta.adv} advantage (${BUILD})`}}
+  catch(e){$('#sub').textContent='waiting for rl_live.json ... ('+BUILD+')'}}
+poll();setInterval(poll,4000);requestAnimationFrame(frame);
+</script></body></html>
