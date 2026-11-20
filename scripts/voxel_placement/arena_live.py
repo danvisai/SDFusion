@@ -58,7 +58,7 @@ def real_mesh(row):
     v = v - 1
     tri = v[f]
     face_n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
-    flip = (face_n * nrm[f].mean(1)).sum(1) < 0                       # the volume gradient points outward
+    flip = (face_n * nrm[f].mean(1)).sum(1) > 0                       # skimage's default normals descend the field, i.e. point INTO the building (sdf < 0 inside)
     f[flip] = f[flip][:, ::-1]
     return dict(v=np.round(v, 2).ravel().tolist(), f=f.ravel().tolist())
 
