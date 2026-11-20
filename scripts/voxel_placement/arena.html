@@ -109,7 +109,8 @@ function edges(R){const W=R.W,H=R.H,px=R.px,id=R.id;const out=px.slice();
 function composite(R,G){const n=R.px.length;for(let i=0;i<n;i++){if(!G.id[i])continue;const p=R.px[i],a=0.30,o=[255,176,96];
   if(!p){R.px[i]=pack(o[0],o[1],o[2],77)}else{const r=(p&255)*(1-a)+o[0]*a,g=((p>>8)&255)*(1-a)+o[1]*a,b=((p>>16)&255)*(1-a)+o[2]*a;R.px[i]=pack(r|0,g|0,b|0)}}}
 // kind: 'vox' | 'sm' | 'ov'; returns the Raster (px is RGBA, little-endian)
-function renderKind(kind,d,f,m,ang){const W=d._w*SS,H=d._h*SS;if(!d._R||d._R.W!==W||d._R.H!==H){d._R=new Raster(W,H);d._G=new Raster(W,H)}
+function renderKind(kind,d,f,m,ang){const W=Math.max(1,Math.round(d._w*SS)),H=Math.max(1,Math.round(d._h*SS));   // whole pixels: grid columns have fractional CSS widths
+  if(!d._R||d._R.W!==W||d._R.H!==H){d._R=new Raster(W,H);d._G=new Raster(W,H)}
   const R=d._R,P=projector(W,H,ang);R.clear();
   if(kind==='vox'){addGround(R,f.cells,P);addBlocks(R,f.real,ang,P);edges(R)}
   else if(kind==='sm'){addMesh(R,m,ang,P,false)}
