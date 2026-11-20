@@ -92,8 +92,15 @@ def main():
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     shutil.copy(Path(__file__).with_name("arena.html"), out / "arena.html")
-    handler = functools.partial(http.server.SimpleHTTPRequestHandler, directory=str(out))
-    handler.log_message = lambda *args: None
+    class NoCache(http.server.SimpleHTTPRequestHandler):
+        def end_headers(self):                                         # the page and meshes change under a live URL: never serve a stale copy
+            self.send_header("Cache-Control", "no-store")
+            super().end_headers()
+
+        def log_message(self, *args):
+            pass
+
+    handler = functools.partial(NoCache, directory=str(out))
     srv = http.server.ThreadingHTTPServer(("0.0.0.0", a.port), handler)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     print(f"serving {out} on port {a.port}", flush=True)
