@@ -41,43 +41,78 @@ button.on{border-color:var(--a);color:var(--a)}
 const $=s=>document.querySelector(s);let data=null,fi=0,t0=performance.now(),lastRound=-1;
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 let yaw=0,spin=true,lastT=performance.now(),lastDraw=0;
+// agents: 2D painter (a few hundred blocks, redrawn only while they are still building)
+function iso(ctx,blocks,cells,W,H,upto){
+  ctx.clearRect(0,0,W,H);const k=W/150,ox=W/2,oy=H*0.66-32*k,c=1,sn=0;
+  const P=(x,y,z)=>[ox+(x-z)*k*0.866,oy+(x+z)*k*0.5-y*k];
+  const poly=(pts,col)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=col;ctx.fill()};
+  cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;poly([P(x,0,z),P(x+4,0,z),P(x+4,0,z+4),P(x,0,z+4)],'rgba(130,140,160,.22)')}}));
+  const bs=blocks.slice(0,upto).slice().sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
+  for(const [x,y,z,s] of bs){const base=[`hsl(${210-y*1.2},55%,64%)`,`hsl(${210-y*1.2},55%,44%)`,`hsl(${210-y*1.2},55%,34%)`];
+    poly([P(x,y+s,z),P(x+s,y+s,z),P(x+s,y+s,z+s),P(x,y+s,z+s)],base[0]);
+    poly([P(x,y,z+s),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x,y+s,z+s)],base[1]);
+    poly([P(x+s,y,z),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x+s,y+s,z)],base[2]);}
+}
+const meshes={};
+async function loadMesh(b){if(meshes[b])return;meshes[b]='loading';try{const m=await (await fetch('mesh_'+b+'.json')).json();
+  const v=Float32Array.from(m.v),f=Int32Array.from(m.f),n=f.length/3,N=new Float32Array(n*3);
+  for(let t=0;t<n;t++){const a=f[t*3]*3,b2=f[t*3+1]*3,c=f[t*3+2]*3;
+    const ux=v[b2]-v[a],uy=v[b2+1]-v[a+1],uz=v[b2+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];
+    let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;N[t*3]=nx/l;N[t*3+1]=ny/l;N[t*3+2]=nz/l}
+  meshes[b]={v,f,N,n};build()}catch(e){meshes[b]=null}}
+
+// ---- software depth-buffer renderer (orthographic, viewer at +x +y +z, yaw about the footprint centre) ----
+const SS=2;
+function hsl2rgb(h,s,l){h=(((h%360)+360)%360)/360;s/=100;l/=100;const f=n=>{const k=(n+h*12)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};return [Math.round(f(0)*255),Math.round(f(8)*255),Math.round(f(4)*255)]}
+const pack=(r,g,b,a=255)=>((a<<24)|(b<<16)|(g<<8)|r)>>>0;
+const SHADE_MESH=Array.from({length:65},(_,i)=>{const [r,g,b]=hsl2rgb(30,12,48+i/64*38);return pack(r,g,b)});
+class Raster{
+  constructor(W,H){this.W=W;this.H=H;this.px=new Uint32Array(W*H);this.z=new Float32Array(W*H);this.id=new Int32Array(W*H);this.clear()}
+  clear(){this.px.fill(0);this.z.fill(-1e9);this.id.fill(0)}
+  tri(ax,ay,az,bx,by,bz,cx,cy,cz,rgba,id){
+    const W=this.W,d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(d>-1e-9&&d<1e-9)return;const inv=1/d;
+    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
+    const y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(this.H-1,Math.ceil(Math.max(ay,by,cy)));
+    for(let y=y0;y<=y1;y++){const py=y+.5;for(let x=x0;x<=x1;x++){const px=x+.5;
+      const w1=((px-ax)*(cy-ay)-(cx-ax)*(py-ay))*inv,w2=((bx-ax)*(py-ay)-(px-ax)*(by-ay))*inv,w0=1-w1-w2;
+      if(w0<-1e-4||w1<-1e-4||w2<-1e-4)continue;const z=w0*az+w1*bz+w2*cz,i=y*W+x;
+      if(z>this.z[i]){this.z[i]=z;this.px[i]=rgba;this.id[i]=id}}}}
+}
+function projector(W,H,ang){const k=W/150,ox=W/2,oy=H*0.66-32*k,c=Math.cos(ang),s=Math.sin(ang);
+  return (x,y,z)=>{const dx=x-32,dz=z-32,X=dx*c-dz*s+32,Z=dx*s+dz*c+32;return [ox+(X-Z)*k*0.866,oy+(X+Z)*k*0.5-y*k,X+y+Z]}}
 const LIGHT=[0.35,0.8,0.5],LL=Math.hypot(...LIGHT);
-const rotN=(nx,ny,nz,c,sn)=>[nx*c-nz*sn,ny,nx*sn+nz*c];
+const rotN=(nx,ny,nz,c,s)=>[nx*c-nz*s,ny,nx*s+nz*c];
 const FACES=[[[0,1,0],(x,y,z,s)=>[[x,y+s,z],[x+s,y+s,z],[x+s,y+s,z+s],[x,y+s,z+s]]],
   [[1,0,0],(x,y,z,s)=>[[x+s,y,z],[x+s,y,z+s],[x+s,y+s,z+s],[x+s,y+s,z]]],
   [[-1,0,0],(x,y,z,s)=>[[x,y,z],[x,y,z+s],[x,y+s,z+s],[x,y+s,z]]],
   [[0,0,1],(x,y,z,s)=>[[x,y,z+s],[x+s,y,z+s],[x+s,y+s,z+s],[x,y+s,z+s]]],
   [[0,0,-1],(x,y,z,s)=>[[x,y,z],[x+s,y,z],[x+s,y+s,z],[x,y+s,z]]]];
-function proj(W,H){const k=W/150,ox=W/2,oy=H*0.72;return (x,y,z,c,sn)=>{const dx=x-32,dz=z-32,X=dx*c-dz*sn+32,Z=dx*sn+dz*c+32;return [ox+(X-Z)*k*0.866,oy+(X+Z)*k*0.5-y*k]}}
-function ground(ctx,cells,Pr,c,sn){ctx.fillStyle='rgba(130,140,160,.22)';cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;ctx.beginPath();[[x,z],[x+4,z],[x+4,z+4],[x,z+4]].forEach((p,q)=>{const pt=Pr(p[0],0,p[1],c,sn);q?ctx.lineTo(...pt):ctx.moveTo(...pt)});ctx.closePath();ctx.fill()}}))}
-function iso(ctx,blocks,cells,W,H,upto,ang=0,clear=true,edge=false){
-  if(clear)ctx.clearRect(0,0,W,H);const c=Math.cos(ang),sn=Math.sin(ang),Pr=proj(W,H);
-  ground(ctx,cells,Pr,c,sn);
-  const key=b=>{const h=b[3]/2,dx=b[0]+h-32,dz=b[2]+h-32;return dx*c-dz*sn+dx*sn+dz*c+b[1]+h};
-  const bs=blocks.slice(0,upto).map(b=>[key(b),b]).sort((p,q)=>p[0]-q[0]);
-  for(const [,b] of bs){const [x,y,z,s]=b;
-    for(const [n,corners] of FACES){const [rx,ry,rz]=rotN(n[0],n[1],n[2],c,sn);if(rx+ry+rz<=0)continue;
-      const sh=Math.max(0,(rx*LIGHT[0]+ry*LIGHT[1]+rz*LIGHT[2])/LL);
-      ctx.beginPath();corners(x,y,z,s).forEach((p,q)=>{const pt=Pr(p[0],p[1],p[2],c,sn);q?ctx.lineTo(...pt):ctx.moveTo(...pt)});ctx.closePath();
-      ctx.fillStyle=`hsl(${210-y*1.2},55%,${30+sh*34}%)`;ctx.fill();if(edge){ctx.strokeStyle='rgba(0,0,0,.35)';ctx.lineWidth=.5;ctx.stroke()}}}
-}
-const meshes={};
-async function loadMesh(b){if(meshes[b])return;meshes[b]='loading';try{const m=await (await fetch('mesh_'+b+'.json')).json();
-  const v=Float32Array.from(m.v),f=Int32Array.from(m.f),n=f.length/3,N=new Float32Array(n*3),Cn=new Float32Array(n*3);
-  for(let t=0;t<n;t++){const a=f[t*3]*3,b2=f[t*3+1]*3,c=f[t*3+2]*3;
-    const ux=v[b2]-v[a],uy=v[b2+1]-v[a+1],uz=v[b2+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];
-    let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;N[t*3]=nx/l;N[t*3+1]=ny/l;N[t*3+2]=nz/l;
-    Cn[t*3]=(v[a]+v[b2]+v[c])/3;Cn[t*3+1]=(v[a+1]+v[b2+1]+v[c+1])/3;Cn[t*3+2]=(v[a+2]+v[b2+2]+v[c+2])/3}
-  meshes[b]={v,f,N,Cn,n};build()}catch(e){meshes[b]=null}}
-function visibleTris(m,c,sn){const out=[];for(let t=0;t<m.n;t++){const nx=m.N[t*3],ny=m.N[t*3+1],nz=m.N[t*3+2];
-  if(nx*c-nz*sn+ny+nx*sn+nz*c<=0)continue;const dx=m.Cn[t*3]-32,dz=m.Cn[t*3+2]-32;out.push([dx*c-dz*sn+dx*sn+dz*c+m.Cn[t*3+1],t])}
-  return out.sort((p,q)=>p[0]-q[0])}
-function drawMesh(ctx,m,W,H,ang=0,glass=false,clear=true){
-  if(clear)ctx.clearRect(0,0,W,H);const c=Math.cos(ang),sn=Math.sin(ang),Pr=proj(W,H),vis=visibleTris(m,c,sn),v=m.v;
-  const path=(t)=>{for(let j=0;j<3;j++){const i=m.f[t*3+j]*3,pt=Pr(v[i],v[i+1],v[i+2],c,sn);j?ctx.lineTo(pt[0],pt[1]):ctx.moveTo(pt[0],pt[1])}ctx.closePath()};
-  if(glass){ctx.beginPath();for(const [,t] of vis)path(t);ctx.fillStyle='rgba(255,176,96,.30)';ctx.fill();return}      // one path: no seams, no double blend
-  for(const [,t] of vis){const [nx,ny,nz]=rotN(m.N[t*3],m.N[t*3+1],m.N[t*3+2],c,sn),sh=Math.max(0,(nx*LIGHT[0]+ny*LIGHT[1]+nz*LIGHT[2])/LL);
-    ctx.beginPath();path(t);ctx.fillStyle=`hsl(30,12%,${48+sh*38}%)`;ctx.strokeStyle=ctx.fillStyle;ctx.lineWidth=.6;ctx.fill();ctx.stroke()}}
+function quad(R,P,q,rgba,id){const a=P(...q[0]),b=P(...q[1]),c=P(...q[2]),d=P(...q[3]);
+  R.tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],rgba,id);R.tri(a[0],a[1],a[2],c[0],c[1],c[2],d[0],d[1],d[2],rgba,id)}
+function addGround(R,cells,P){const col=pack(130,140,160,70);cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;quad(R,P,[[x,0,z],[x+4,0,z],[x+4,0,z+4],[x,0,z+4]],col,0x7fffffff)}}))}
+function addBlocks(R,blocks,ang,P){const c=Math.cos(ang),s=Math.sin(ang);
+  blocks.forEach((b,bi)=>{const [x,y,z,sz]=b;FACES.forEach(([n,corners],fi)=>{const [rx,ry,rz]=rotN(n[0],n[1],n[2],c,s);if(rx+ry+rz<=0)return;
+    const sh=Math.max(0,(rx*LIGHT[0]+ry*LIGHT[1]+rz*LIGHT[2])/LL),[r,g,bl]=hsl2rgb(210-y*1.2,55,30+sh*34);
+    quad(R,P,corners(x,y,z,sz),pack(r,g,bl),bi*8+fi+1)})})}
+function addMesh(R,m,ang,P,glass){const c=Math.cos(ang),s=Math.sin(ang),v=m.v,f=m.f,gl=pack(255,176,96);
+  for(let t=0;t<m.n;t++){const nx=m.N[t*3],ny=m.N[t*3+1],nz=m.N[t*3+2];
+    const rx=nx*c-nz*s,rz=nx*s+nz*c;if(rx+ny+rz<=0)continue;
+    let col=gl;if(!glass){const sh=Math.max(0,(rx*LIGHT[0]+ny*LIGHT[1]+rz*LIGHT[2])/LL);col=SHADE_MESH[Math.round(sh*64)]}
+    const i=f[t*3]*3,j=f[t*3+1]*3,k=f[t*3+2]*3,a=P(v[i],v[i+1],v[i+2]),b=P(v[j],v[j+1],v[j+2]),d=P(v[k],v[k+1],v[k+2]);
+    R.tri(a[0],a[1],a[2],b[0],b[1],b[2],d[0],d[1],d[2],col,1)}}
+function edges(R){const W=R.W,H=R.H,px=R.px,id=R.id;const out=px.slice();
+  for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x;if(!px[i])continue;if(id[i]!==id[i+1]||id[i]!==id[i+W]){const p=px[i];out[i]=pack(((p&255)*0.55)|0,(((p>>8)&255)*0.55)|0,(((p>>16)&255)*0.55)|0)}}
+  R.px=out}
+function composite(R,G){const n=R.px.length;for(let i=0;i<n;i++){if(!G.id[i])continue;const p=R.px[i],a=0.30,o=[255,176,96];
+  if(!p){R.px[i]=pack(o[0],o[1],o[2],77)}else{const r=(p&255)*(1-a)+o[0]*a,g=((p>>8)&255)*(1-a)+o[1]*a,b=((p>>16)&255)*(1-a)+o[2]*a;R.px[i]=pack(r|0,g|0,b|0)}}}
+// kind: 'vox' | 'sm' | 'ov'; returns the Raster (px is RGBA, little-endian)
+function renderKind(kind,d,f,m,ang){const W=d._w*SS,H=d._h*SS;if(!d._R||d._R.W!==W||d._R.H!==H){d._R=new Raster(W,H);d._G=new Raster(W,H)}
+  const R=d._R,P=projector(W,H,ang);R.clear();
+  if(kind==='vox'){addGround(R,f.cells,P);addBlocks(R,f.real,ang,P);edges(R)}
+  else if(kind==='sm'){addMesh(R,m,ang,P,false)}
+  else{addGround(R,f.cells,P);addBlocks(R,f.real,ang,P);const G=d._G;G.clear();addMesh(G,m,ang,P,true);composite(R,G)}
+  return R}
+
 function line(ctx,W,H,series,cols,xmax){
   ctx.clearRect(0,0,W,H);const all=series.flat().map(p=>p[1]);if(!all.length)return;
   const lo=Math.min(...all)-0.02,hi=Math.max(...all)+0.02,m=34;const X=x=>m+x/xmax*(W-m-8),Y=y=>H-20-(y-lo)/(hi-lo)*(H-34);
@@ -99,21 +134,24 @@ function build(){const f=data.footprints[fi];const g=$('#grid'),ins=$('#inspect'
   rot[0].querySelector('.sc').textContent=f.real.length+' pieces';rot[1].querySelector('.sc').textContent='not voxelised';rot[2].querySelector('.sc').textContent='orange = surface';
   loadMesh(f.building);
   const els=[];f.agents.forEach((a,i)=>{const d=mk(g,'Agent '+(i+1),i===f.winner?'win':'',190);d._b=a.blocks;d._a=a;d._i=i;els.push(d)});
-  g._els=els;ins._els=rot;[...els,...rot].forEach(d=>{d._c=d.querySelector('canvas');[d._w,d._h]=size(d._c)});lastDraw=0}
+  lastYaw=null;g._els=els;ins._els=rot;[...els,...rot].forEach(d=>{d._c=d.querySelector('canvas');[d._w,d._h]=size(d._c)});lastDraw=0}
 function tabs(){const t=$('#tabs');t.innerHTML='<span class="sub" style="margin:0">footprint</span>';data.footprints.forEach((f,i)=>{const b=document.createElement('button');b.textContent='#'+f.building;b.className=i===fi?'on':'';b.onclick=()=>{fi=i;t0=performance.now();build();tabs()};t.appendChild(b)});
   const r=document.createElement('button');r.textContent='replay';r.onclick=()=>t0=performance.now();t.appendChild(r);
   const sp=document.createElement('button');sp.id='spin';sp.textContent=spin?'pause rotation':'rotate';sp.className=spin?'on':'';sp.onclick=()=>{spin=!spin;sp.textContent=spin?'pause rotation':'rotate';sp.className=spin?'on':''};t.appendChild(sp);
   const sl=document.createElement('input');sl.type='range';sl.min=0;sl.max=360;sl.id='yaw';sl.value=Math.round((yaw*180/Math.PI%360+360)%360);sl.oninput=()=>{spin=false;yaw=sl.value*Math.PI/180;sp.textContent='rotate';sp.className='';lastDraw=0};t.appendChild(sl)}
+function blit(d,R){if(!d._off||d._off.width!==R.W||d._off.height!==R.H){d._off=document.createElement('canvas');d._off.width=R.W;d._off.height=R.H;d._img=new ImageData(new Uint8ClampedArray(R.px.buffer),R.W,R.H)}
+  else if(d._img.data.buffer!==R.px.buffer)d._img=new ImageData(new Uint8ClampedArray(R.px.buffer),R.W,R.H);
+  d._off.getContext('2d').putImageData(d._img,0,0);const ctx=d._c.getContext('2d');ctx.clearRect(0,0,d._w,d._h);ctx.imageSmoothingQuality='high';ctx.drawImage(d._off,0,0,d._w,d._h)}
 function frame(){requestAnimationFrame(frame);if(!data||!data.footprints)return;const f=data.footprints[fi],g=$('#grid'),ins=$('#inspect');if(!g._els)return;
   const now=performance.now(),dt=(now-lastT)/1000;lastT=now;if(spin){yaw+=dt*0.6;const sl=$('#yaw');if(sl)sl.value=Math.round((yaw*180/Math.PI%360+360)%360)}
   const el=(now-t0)/1000,rate=40;const maxN=Math.max(...f.agents.map(a=>a.blocks.length));
-  g._els.forEach(d=>{const n=d._b.length,upto=Math.min(n,Math.floor(el*rate*n/maxN));iso(d._c.getContext('2d'),d._b,f.cells,d._w,d._h,upto);
+  g._els.forEach(d=>{const n=d._b.length,upto=Math.min(n,Math.floor(el*rate*n/maxN));if(d._upto===upto&&d._round===lastRound&&d._fi===fi)return;d._upto=upto;d._round=lastRound;d._fi=fi;
+    iso(d._c.getContext('2d'),d._b,f.cells,d._w,d._h,upto);
     d.querySelector('.sc').innerHTML=(upto>=n?(d._i===f.winner?'<span class="crown">winner </span>':'')+'IoU '+d._a.iou.toFixed(3):upto+'/'+n+' blocks');d.querySelector('.bar i').style.width=(upto>=n?d._a.iou*100:0)+'%'});
-  if(now-lastDraw<33)return;lastDraw=now;const m=meshes[f.building],ok=m&&m!=='loading';
-  ins._els.forEach(d=>{const ctx=d._c.getContext('2d');
-    if(d._kind==='vox')iso(ctx,f.real,f.cells,d._w,d._h,f.real.length,yaw,true,true);
-    else if(ok&&d._kind==='sm')drawMesh(ctx,m,d._w,d._h,yaw);
-    else if(ok&&d._kind==='ov'){iso(ctx,f.real,f.cells,d._w,d._h,f.real.length,yaw,true,false);drawMesh(ctx,m,d._w,d._h,yaw,true,false)}})}
+  const m=meshes[f.building],ok=!!(m&&m!=='loading'),changed=!(lastYaw===yaw&&lastFi===fi&&lastMesh===ok);
+  if(spin?now-lastDraw<30:!changed)return;lastDraw=now;
+  ins._els.forEach(d=>{if(d._kind!=='vox'&&!ok)return;blit(d,renderKind(d._kind,d,f,m,yaw))});lastYaw=yaw;lastFi=fi;lastMesh=ok}
+let lastYaw=null,lastFi=-1,lastMesh=false;
 async function poll(){try{const r=await fetch('arena.json?'+Date.now());data=await r.json();
   const [lw,lh]=size($('#loss'));line($('#loss').getContext('2d'),lw,lh,[data.ref_loss||[],data.loss||[]],[css('--b'),css('--a')],1);
   if(data.footprints){const [sw,sh]=size($('#score'));bars($('#score').getContext('2d'),sw,sh,data.footprints[fi]);

@@ -44,7 +44,7 @@ def own_iou(a, b):
 SDF = Path("/scratch/gilbreth/dsimhadr/GenerativeTowns/SDFusion/data/real_massing_v1/real.h5")
 
 
-def real_mesh(row):
+def real_mesh(row, step=2):
     """Smooth surface of the real building: marching cubes on its 64^3 signed distance field, shifted exactly as the dataset's
     G.anchor shifts the occupancy (so it lies on the voxel view), faces wound counter-clockwise seen from outside."""
     import h5py
@@ -54,8 +54,9 @@ def real_mesh(row):
     occ = sdf <= 0
     lo = [int(np.nonzero(occ.any(axis=tuple(a for a in range(3) if a != d)))[0][0]) for d in range(3)]
     sdf = np.roll(sdf, [-v for v in lo], axis=(0, 1, 2))
-    v, f, nrm, _ = marching_cubes(np.pad(sdf, 1, constant_values=float(sdf.max())), 0.0)
-    v = v - 1
+    sub = np.pad(sdf[::step, ::step, ::step], 1, constant_values=float(sdf.max()))   # step 2: ~4x fewer triangles, planar walls are exact
+    v, f, nrm, _ = marching_cubes(sub, 0.0, spacing=(step,) * 3)
+    v = v - step
     tri = v[f]
     face_n = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
     flip = (face_n * nrm[f].mean(1)).sum(1) > 0                       # skimage's default normals descend the field, i.e. point INTO the building (sdf < 0 inside)
