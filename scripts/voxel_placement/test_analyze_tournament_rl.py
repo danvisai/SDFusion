@@ -48,5 +48,16 @@ class Findings(unittest.TestCase):
         self.assertIn("waived", A.findings(g)[0])
 
 
+class W2(unittest.TestCase):
+    ks = lambda self, s1, s7: {"S1_max_height": s1, "S7_ground_contact_share": s7}
+
+    def test_rises_are_measured_against_p1_and_the_score_against_twice_real(self):
+        g = {x["name"]: x for x in A.w2_gates(self.ks(0.5, 0.3), self.ks(0.4, 0.2), 7.0, 3.86, 1.0)}
+        self.assertTrue(g["W2 S1 rise"]["passed"] and g["W2 S7 rise"]["passed"] and g["W2 score"]["passed"] and g["W2 coverage"]["passed"])
+        g = {x["name"]: x for x in A.w2_gates(self.ks(0.7, 0.3), self.ks(0.4, 0.2), 8.0, 3.86, 0.7)}
+        self.assertEqual([k for k, v in g.items() if not v["passed"]], ["W2 S1 rise", "W2 score", "W2 coverage"])
+        self.assertAlmostEqual(g["W2 score"]["bar"], 7.72)
+
+
 if __name__ == "__main__":
     unittest.main()
