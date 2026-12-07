@@ -1,0 +1,107 @@
+{
+ "n_footprints": 300,
+ "median_R": {
+  "real": 0.8555764555931091,
+  "box": 0.8717511594295502,
+  "P1": 0.7653548419475555,
+  "TA": 0.8482604026794434
+ },
+ "T0": {
+  "p1_baseline": 0.7868190575391054,
+  "last5": 0.7989204467274249,
+  "needed": 0.8068190575391054,
+  "passed": false
+ },
+ "W1": {
+  "median_gap": 0.06860676407814026,
+  "wilcoxon_p": 4.8038233797026384e-39,
+  "passed": true
+ },
+ "W1b": {
+  "median_gap": -0.0161135196685791,
+  "wilcoxon_p": 1.0,
+  "passed": false
+ },
+ "W3": {
+  "near_copy_share": {
+   "real": 0.37666666666666665,
+   "P1": 0.11,
+   "TA": 0.33
+  },
+  "diversity": {
+   "within": 0.06718887587388357,
+   "target": 0.4769717703262965
+  },
+  "par": 0.8555764555931091,
+  "passed": {
+   "a_near_copy": true,
+   "b_diversity": false,
+   "c_not_above_par": true
+  }
+ },
+ "median_footprint_coverage": {
+  "P1": 1.0,
+  "TA": 1.0
+ },
+ "coverage_ok": true,
+ "completion": {
+  "P1": 0.9533333333333334,
+  "TA": 0.81
+ },
+ "verdict": "WINS ONLY AS WELL AS A BOX",
+ "t0_waived_by_owner": true,
+ "diversity_scored": true,
+ "gates": [
+  {
+   "name": "T0",
+   "value": 0.7989204467274249,
+   "bar": 0.8068190575391054,
+   "passed": false,
+   "waived": true
+  },
+  {
+   "name": "W1",
+   "value": 0.06860676407814026,
+   "bar": 0.02,
+   "passed": true
+  },
+  {
+   "name": "W1b",
+   "value": -0.0161135196685791,
+   "bar": 0.02,
+   "passed": false
+  },
+  {
+   "name": "W3a",
+   "op": "<=",
+   "value": 0.33,
+   "bar": 0.5266666666666666,
+   "passed": true
+  },
+  {
+   "name": "W3b",
+   "value": 0.06718887587388357,
+   "bar": 0.23848588516314825,
+   "passed": false
+  },
+  {
+   "name": "W3c",
+   "op": "<=",
+   "value": 0.8482604026794434,
+   "bar": 0.9055764555931092,
+   "passed": true
+  },
+  {
+   "name": "coverage",
+   "value": 1.0,
+   "bar": 0.8,
+   "passed": true
+  }
+ ],
+ "findings": [
+  "T0 FAILED: 0.799, needs >= 0.807 (waived by the owner)",
+  "W1b FAILED: -0.016, needs >= 0.020",
+  "W3b FAILED: 0.067, needs >= 0.238"
+ ],
+ "note": "W2 (S1 to S8 KS, validator score per placement) is not scored in this run; the verdict is provisional."
+}

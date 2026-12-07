@@ -1,7 +1,7 @@
 # Tournament RL training run (arm T-A) - what it produced
 
 *Written 2026-12-06 from `vp_data/tournament_rl/TA/` (train log and run script) against `tournament-rl-run-preregistration.md` (Amendment 3). The run itself
-happened on 2026-11-19 to 11-20 in another session; this note only reads its log. The final scoring (W1, W1b, W3) was **not run**, so there is no registered verdict beyond the T0 gate.*
+happened on 2026-11-19 to 11-20 in another session; this note only reads its log. The final scoring (W1, W1b, W3) was **not run**, so there is no registered verdict beyond the T0 gate. A repeat of this run was scored in `tournament-rl-live-results.md` (W1 pass, W3b collapse).*
 
 ## What ran
 
