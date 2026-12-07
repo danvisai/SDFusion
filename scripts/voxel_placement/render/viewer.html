@@ -58,7 +58,7 @@ button.on{border-color:var(--a);color:var(--a)}
 </style></head><body>
 <canvas id="gl" aria-hidden="true"></canvas>
 <header>
-  <div><h1>Tournament, live</h1><div class="sub" id="sub">connecting to the trainer's step stream...</div></div>
+  <div><h1>Tournament</h1><div class="sub" id="sub">connecting to the trainer's step stream...</div></div>
   <span class="pill" id="status"><i class="dot"></i><span>connecting</span></span>
 </header>
 <div class="kpis" id="kpis"></div>
@@ -92,7 +92,7 @@ const $=s=>document.querySelector(s);
 const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const rgbOf=c=>{const m=c.match(/#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})/i);if(m)return[1,2,3].map(i=>parseInt(m[i],16)/255);const n=c.match(/[\d.]+/g).map(Number);return[n[0]/255,n[1]/255,n[2]/255]};
 const reduceMotion=matchMedia('(prefers-reduced-motion: reduce)').matches;
-const POP=1.2, STATIC_HEAD=1e6, MAX_INST=900, SAMPLE_EVERY=8;
+const POP=1.2, STATIC_HEAD=1e6, MAX_INST=900, SAMPLE_EVERY=8, FRAME_MS=30, IDLE_SLEEP=10*60e3, QUIET=30e3, UPDATE_LOOP=30*60e3;
 
 /* ---------------- data: the step log, as it arrives ---------------- */
 const S={iters:new Map(),order:[],train:[],phase:null,live:null,conn:'connecting',lastMsg:0,arrivals:[],gen:0};
@@ -135,6 +135,12 @@ const P={mode:'live',it:null,group:null,head:0,playing:true,speed:16,idle:0,spin
 const curIter=()=>S.iters.get(P.it);
 function defaultGroup(it){const w=it.groups.find(g=>g.watch);return (w||it.groups[0]).g}
 function setIter(id){P.it=id;P.head=0;P.idle=0;const it=curIter();if(!it)return;if(P.group===null||!it.groups.some(g=>g.g===P.group))P.group=defaultGroup(it)}
+/* a policy update writes nothing for many minutes, so the loop is allowed that long; otherwise a quiet stream means the run is over */
+const trainerMayBeAlive=()=>{
+  if(performance.now()-S.lastMsg<QUIET)return true;                                   // steps are still arriving
+  const ph=S.phase;                                                                  // otherwise only an update that began recently, by the log's own clock, can explain the silence
+  return !!(ph&&ph.name==='update'&&ph.time&&Date.now()/1000-ph.time<UPDATE_LOOP/1000);
+};
 function tick(dt){
   if(P.mode==='live'){
     const it=S.live;if(!it)return;
@@ -144,7 +150,7 @@ function tick(dt){
       P.head=Math.min(it.maxT,P.head+Math.min(60,Math.max(4,gap*2.5))*dt);
       P.idle=0;
     }else if(P.head<it.maxT){P.head=Math.min(it.maxT,P.head+30*dt)}      // replaying the last generation while the policy updates
-    else{P.idle+=dt;if(P.idle>2){P.head=0;P.idle=0}}
+    else if(trainerMayBeAlive()){P.idle+=dt;if(P.idle>2){P.head=0;P.idle=0}}   // loop it only while a trainer could still be writing; a finished log holds on its last frame
   }else if(P.playing){
     const it=curIter();if(!it)return;P.head+=P.speed*dt;
     if(P.head>=it.maxT){P.head=it.maxT;const i=S.order.indexOf(P.it);if(i>=0&&i<S.order.length-1)setIter(S.order[i+1]);else P.playing=false}
@@ -312,7 +318,8 @@ function render(){
 function size2d(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1,h=+c.getAttribute('height');c.width=Math.round(r.width*d);c.height=Math.round(h*d);c.getContext('2d').setTransform(d,0,0,d,0,0);return[r.width,h]}
 function chart(id,series,opts={}){
   const c=$(id),[W,H]=size2d(c),ctx=c.getContext('2d');ctx.clearRect(0,0,W,H);
-  const pts=series.flatMap(s=>s.p||[]);if(!pts.length)return;
+  const pts=series.flatMap(s=>s.p||[]);
+  if(!pts.length){ctx.fillStyle=css('--mut');ctx.font='13px system-ui';ctx.textAlign='center';ctx.fillText('no training data in this log yet',W/2,H/2);ctx.textAlign='start';return}
   const xs=pts.map(p=>p[0]),ys=series.flatMap(s=>s.hline!==undefined?[s.hline]:(s.p||[]).map(p=>p[1]));
   const x0=Math.min(...xs),x1=Math.max(...xs,x0+1),lo=opts.lo??Math.min(...ys)-.01,hi=Math.max(...ys)+.01,m=38;
   const X=x=>m+(x-x0)/(x1-x0)*(W-m-8),Y=y=>H-22-(y-lo)/(hi-lo||1)*(H-34);
@@ -339,19 +346,22 @@ function drawKpis(){
   const gain=last&&base?last.mean_group_R-base.mean_group_R:null;
   const k=[['generation',it?(it.it<0?'baseline':(it.it+1)):'-'],['R now (train)',fmt(last&&last.mean_group_R)],['R before training',fmt(base&&base.mean_group_R)],
     ['gain',gain===null?'-':(gain>=0?'+':'')+gain.toFixed(3)],['box R (reference)',fmt(bx)],['KL to P1',fmt(last&&last.mean_kl)],['trainer steps/s',fresh?rate.toFixed(1):'-']];
+  if(!S.train.length&&it&&!trainerMayBeAlive())k.splice(1,k.length,['footprints',it.groups.length],['agents',it.agents.size]);   // a samples recording has no training numbers to show
   $('#kpis').innerHTML=k.map(([n,v])=>`<div class="kpi"><b>${v}</b><span>${n}</span></div>`).join('');
 }
 function drawStatus(){
   const st=$('#status'),it=S.live,ph=S.phase,fresh=performance.now()-S.lastMsg<20000;
   let txt,cls='';
   if(S.conn==='reconnecting'||S.conn==='closed'){txt='reconnecting';cls='off'}
+  else if(sleeping){txt='idle, move the mouse to resume'}
   else if(!it){txt=S.conn==='open'?'waiting for the trainer':'connecting'}
   else if(P.mode==='replay'){txt='replay'}
+  else if(!trainerMayBeAlive()){txt='recording, last generation'}
   else if(ph&&ph.name==='update'&&it.ended){txt='policy update, replaying last generation';cls=fresh?'live':''}
   else if(it.ended){txt='generation scored';cls='live'}
   else{txt='collecting';cls='live'}
   st.className='pill '+cls;st.lastChild.textContent=txt;
-  $('#sub').textContent=it?`${it.groups.length} footprint groups, ${it.agents.size} agents; ${S.order.length} generations recorded; ${P.mode==='live'?'following the trainer':'replaying a recording'}`:'connecting to the trainer\'s step stream...';
+  $('#sub').textContent=it?`${it.groups.length} footprint groups, ${it.agents.size} agents; ${S.order.filter(i=>i>=0).length} generation${S.order.filter(i=>i>=0).length===1?'':'s'} recorded${S.order.includes(-1)?' plus the P1 baseline':''}; ${P.mode==='live'?(trainerMayBeAlive()?'following the trainer':'a finished recording'):'replaying a recording'}`:'connecting to the trainer\'s step stream...';
 }
 function syncControls(){
   $('#mLive').classList.toggle('on',P.mode==='live');$('#mReplay').classList.toggle('on',P.mode==='replay');
@@ -388,8 +398,14 @@ document.addEventListener('pointerup',()=>{P.drag=0});
 document.addEventListener('dblclick',e=>{if(e.target.closest('.vp')){P.yaw=0.7;P.pitch=0.55}});
 
 let last=performance.now(),slow=0,lastSig='';
+let wake=performance.now(),sleeping=false;
+for(const ev of ['pointerdown','pointermove','keydown','wheel','scroll'])addEventListener(ev,()=>{wake=performance.now()},{passive:true});
 function frame(now){
   requestAnimationFrame(frame);
+  if(document.hidden||now-last<FRAME_MS)return;                    // a background tab renders nothing; the rest is capped near 30 fps
+  const asleep=performance.now()-wake>IDLE_SLEEP&&performance.now()-S.lastMsg>IDLE_SLEEP;
+  if(asleep!==sleeping){sleeping=asleep;drawStatus()}
+  if(asleep){last=now;return}                                       // nobody has touched the page and nothing has arrived for 10 minutes
   const dt=Math.min(0.1,(now-last)/1000);last=now;
   tick(dt);
   const key=P.it+'|'+P.group+'|'+(S.live&&S.live.it);
