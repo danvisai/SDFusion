@@ -48,8 +48,9 @@ def group_envs(d, corpus, b, group, n, watch=False, exclude=True):
 
 
 @torch.no_grad()
-def collect(envs, policy, ref, rng, gen, dev):
-    """Step every env in lockstep to the end. Returns the step records of the non-watch envs."""
+def collect(envs, policy, ref, rng, gen, dev, on_step=None):
+    """Step every env in lockstep to the end. Returns the step records of the non-watch envs.
+    on_step(active): called after every lockstep step with the envs that just placed a block (the render engine's feed)."""
     steps = []
     while True:
         active, pools, masks = [], [], []
@@ -90,6 +91,8 @@ def collect(envs, policy, ref, rng, gen, dev):
             if not e["watch"]:
                 steps.append(dict(env=e, t=e["t"] - 1, prefix=prefixes[i].copy(), pool=pools[i], mask=masks[i], act=int(act_np[i]),
                                   logp_old=float(lp_old[i]), kl=float(kl[i]), size=int(blk[3]) // 4))
+        if on_step:
+            on_step(active)
 
 
 def finished_grid(e):
@@ -195,6 +198,7 @@ def main():
     ap.add_argument("--policy", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--live", default="", help="arena directory: rl_live.json / rl_gens.json are written here every iteration")
+    ap.add_argument("--steplog", default="", help="append every placement to this NDJSON file for render/render_server.py (live view and replay)")
     ap.add_argument("--beta", type=float, default=0.0)
     ap.add_argument("--adv", choices=["group", "batch"], default="group")
     ap.add_argument("--lr", type=float, default=3e-5)
@@ -225,6 +229,12 @@ def main():
     opt = torch.optim.AdamW(policy.parameters(), lr=a.lr, weight_decay=0.01)
     meta = dict(beta=a.beta, adv=a.adv, lr=a.lr, groups=a.groups, agents=a.agents, iters=a.iters, policy=a.policy)
     history, gens, t0 = [], [], time.time()
+    slog = stream = None
+    if a.steplog:
+        from scripts.voxel_placement.render.step_log import StepLog
+        from scripts.voxel_placement.render.stream import Stream
+        slog = StepLog(a.steplog)
+        stream = Stream(slog, corpus, lambda e: ev["pcs"][int(ev["offs"][e["b"]]):int(ev["offs"][e["b"] + 1])])
 
     def play(it, train):
         """One batch: `groups` fresh train footprints x `agents` agents (+ the watch group, no gradient)."""
@@ -234,10 +244,15 @@ def main():
         n_train = len(envs)
         for g, b in enumerate(watch_ids):
             envs += group_envs(ev, corpus, b, 1000 + g, WATCH_AGENTS, watch=True, exclude=False)
-        steps = collect(envs, policy, ref, rng, gen, dev)
+        if stream:
+            slog.phase(it, "collect")
+            stream.begin(it, envs)
+        steps = collect(envs, policy, ref, rng, gen, dev, stream.on_step if stream else None)
         tr = [e for e in envs[:n_train]]
         groups = score_groups(corpus, envs)
         advantages({g: es for g, es in groups.items() if g < 1000}, a.adv)
+        if stream:
+            stream.end(envs)
         wg = [e for e in envs[n_train:]]
         for e in wg:
             e["group"] -= 1000
@@ -248,6 +263,8 @@ def main():
         print(json.dumps(rec), flush=True)
         with open(out / "train_log.jsonl", "a") as f:
             f.write(json.dumps(rec) + "\n")
+        if slog:
+            slog.train(it, rec)
         if live:
             w = watch_payload(ev, corpus, watch_ids, wenvs, it)
             write_json(live / "rl_live.json", dict(updated=time.time(), meta=meta, iter=it, history=history, watch=w))
@@ -265,6 +282,8 @@ def main():
             break
         envs, steps, groups, wg = play(it, True)
         tgroups = {g: es for g, es in groups.items() if g < 1000}
+        if slog:
+            slog.phase(it, "update")
         loss = update(steps, policy, ref, a.beta, opt, dev, rng)
         rec = dict(iter=it, loss=loss, seconds=time.time() - t0, watch_mean_R=float(np.mean([e["R"] for e in wg])), **summarize(tgroups, steps))
         log_iter(it, rec, wg)
