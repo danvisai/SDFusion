@@ -8,7 +8,7 @@
 The trained policy builds closer-to-real buildings than P1 on 300 footprints it never saw (**W1 passes**), but it does so by **collapsing to one building per footprint** (**W3b fails**: its 16 samples on
 one footprint differ by 0.067 on average, against 0.477 among real similar buildings). The registered T0 gate failed by 0.008 and was **waived by the owner**; the waiver is recorded, the number is not changed.
 Under the registered verdict order the label is **WINS ONLY AS WELL AS A BOX**. The owner asked to set the box aside for now, and read that way the finding is **a win by collapse (W3b)**.
-W2 was not scored, so the verdict is provisional.
+W2 was scored afterwards (see below) and passes, so every gate except the box (W1b) and diversity (W3b) passes.
 
 ## What ran
 
@@ -42,9 +42,18 @@ Files copied beside this note: `tournament-run/live/result.json`, `tournament-ru
 | **W3b within-footprint diversity** (60 footprints x 16 samples) | **0.067** | at least half the target-set diversity 0.477, i.e. 0.238 | **FAIL** |
 | W3c median R not above par (real 0.856) | 0.848 | at most 0.906 | pass |
 | Median footprint coverage | 1.00 | at least 0.80 | pass |
-| W2 (S1 to S8 KS, validator score per placement) | not scored | | not scored (ticket #209) |
+| W2 S1 height KS rise against P1 | -0.173 (KS 0.253 to 0.080) | at most 0.20 | pass |
+| W2 S7 ground-contact KS rise against P1 | +0.077 (0.050 to 0.127) | at most 0.20 | pass |
+| W2 validator score per placement | 2.21 (P1 2.71) | at most 2x real 3.86 = 7.73 | pass |
 
 Registered verdict order (Amendment 1 D) checks W1b before W3, so the printed label is WINS ONLY AS WELL AS A BOX, and W3b is listed separately in the scorer's findings.
+
+## W2, scored afterwards
+
+The registration left W2 unscored because it assumed the frozen validator pipeline was out of reach; the existing mitigation statistics and the per-placement validator scores stored by `generate.py` are enough, so it was run
+afterwards with `analyze_tournament_rl.py w2` (output `tournament-run/live/w2.json`). Median height is 8 cells, the same as real buildings (P1 10), and the height variance falls from 1.62 to 0.23: flat tops.
+S5 (share of blocks of 16 cells or more) moves away from real (KS 0.24 to 0.51), which fits the shrinking block size; it is not a gate. W2 passing says the height and ground-contact exploit of the earlier validator
+route did not come back. It does not say the buildings are varied.
 
 ## What the numbers say
 
@@ -76,10 +85,11 @@ The runs match to the digit at the start and then diverge through GPU non-determ
 ## Limits
 
 One seed per run, two runs, one arm, 27 generations. The three watch footprints and the three rendered footprints cannot carry a claim on their own; the 300-footprint and 60-footprint numbers can.
-R compares shapes with the train corpus and says nothing about whether a person would accept the building; no human rated any output. W2 is not scored. The T0 gate was waived by the owner, not passed.
+R compares shapes with the train corpus and says nothing about whether a person would accept the building; no human rated any output. The T0 gate was waived by the owner, not passed.
 
 ## Process deviations
 
+- W2 was scored after the main scoring, from stored generations, with the registered thresholds (the S1 and S7 rises and score limit of the earlier RL analysis, plus the coverage floor).
 - The final scorer `analyze_tournament_rl.py` did not exist when the run finished. The pre-registration said it would be written during training and committed before any scoring. It was written after training, before the
   scoring was run, and committed afterwards. Its gate thresholds are the ones in the pre-registration (T0 +0.02, W1 +0.02 and p below 0.0167, W3a +0.15, W3b 0.5, W3c +0.05, coverage 0.80).
 - T0 was waived by the owner after it failed, in conversation, on 2026-12-07.
