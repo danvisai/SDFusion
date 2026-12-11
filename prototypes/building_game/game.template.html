@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>PROTOTYPE - building game (throwaway, #194)</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  :root { --bg:#0f1216; --panel:#171c22; --line:#2a323c; --fg:#e6e9ee; --dim:#8b95a3; --ok:#3ecf8e; --bad:#ff5d5d; --warn:#f5b942; --acc:#6aa9ff; }
+  * { box-sizing: border-box; scrollbar-color: #39434f #171c22; scrollbar-width: thin; }
+  html, body { margin:0; height:100%; background:var(--bg); color:var(--fg); font:14px/1.45 system-ui, sans-serif; overflow:hidden; }
+  #view { position:absolute; inset:0; }
+  .panel { position:absolute; background:var(--panel); border:1px solid var(--line); border-radius:10px; padding:12px 14px; }
+  #left { top:12px; left:12px; width:290px; max-height:calc(100% - 24px); overflow:auto; }
+  #right { top:12px; right:12px; width:280px; max-height:calc(100% - 24px); overflow:auto; }
+  #banner { bottom:12px; left:50%; transform:translateX(-50%); min-width:420px; text-align:center; }
+  h1 { font-size:13px; margin:0 0 2px; letter-spacing:.04em; text-transform:uppercase; color:var(--warn); }
+  h2 { font-size:12px; margin:12px 0 6px; color:var(--dim); text-transform:uppercase; letter-spacing:.06em; }
+  button, select { background:#222a33; color:var(--fg); border:1px solid var(--line); border-radius:7px; padding:6px 10px; font:inherit; cursor:pointer; }
+  select { width:100%; text-overflow:ellipsis; }
+  #left { overflow-x:hidden; }
+  button:hover:not(:disabled) { border-color:var(--acc); }
+  button:disabled { opacity:.4; cursor:not-allowed; }
+  button.on { background:#25406b; border-color:var(--acc); }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin:4px 0; }
+  .yes { background:#173a2b; border-color:var(--ok); } .no { background:#43201f; border-color:var(--bad); } .unsure { background:#40331a; border-color:var(--warn); }
+  kbd { background:#0f1216; border:1px solid var(--line); border-radius:4px; padding:0 5px; font-size:12px; }
+  .dim { color:var(--dim); } .stat { display:flex; justify-content:space-between; }
+  #log { font:12px/1.35 ui-monospace, monospace; color:var(--dim); max-height:220px; overflow:auto; white-space:pre-wrap; }
+  #msg.ok { color:var(--ok); } #msg.bad { color:var(--bad); } #msg.warn { color:var(--warn); }
+</style>
+</head>
+<body>
+<div id="view"></div>
+
+<div class="panel" id="left">
+  <h1>Prototype - throwaway</h1>
+  <div class="dim">Tetris-style building game. Place aligned blocks, judge each one.</div>
+  <h2>Footprint</h2>
+  <select id="fpsel"></select>
+  <div class="dim" id="fpinfo"></div>
+  <h2>Tool <span class="dim">(keys)</span></h2>
+  <div class="row" id="tools"></div>
+  <h2>Judge the last piece</h2>
+  <div class="row">
+    <button id="jy" class="yes" disabled><kbd>Y</kbd> Still a building</button>
+    <button id="jn" class="no" disabled><kbd>N</kbd> Not a building</button>
+    <button id="ju" class="unsure" disabled><kbd>U</kbd> Unsure</button>
+  </div>
+  <div class="dim" style="font-size:12px">"Not a building" ends the episode with a negative reward on that piece.</div>
+  <h2>Finish</h2>
+  <div class="row">
+    <button id="done"><kbd>D</kbd> Done</button>
+    <button id="undo"><kbd>Backspace</kbd> Undo</button>
+    <button id="reset">Restart</button>
+  </div>
+  <div class="row" id="finaljudge" style="display:none">
+    <button id="fg" class="yes">Good building</button>
+    <button id="fb" class="no">Not a good building</button>
+  </div>
+  <h2>Session</h2>
+  <div class="row"><button id="export">Export labels (JSON)</button></div>
+</div>
+
+<div class="panel" id="right">
+  <h2 style="margin-top:0">State</h2>
+  <div class="stat"><span>Pieces</span><b id="s_pieces">0</b></div>
+  <div class="stat"><span>Placed by hand</span><b id="s_hand">0</b></div>
+  <div class="stat"><span>Splits</span><b id="s_split">0</b></div>
+  <div class="stat"><span>Volume</span><b id="s_vol">0</b></div>
+  <div class="stat"><span>Height (voxels)</span><b id="s_h">0</b></div>
+  <div class="stat"><span>Real building height</span><b id="s_rh">-</b></div>
+  <div class="stat"><span>Episode</span><b id="s_ep">1</b></div>
+  <div class="stat"><span>Labels</span><b id="s_lab">0</b></div>
+  <h2>Rules</h2>
+  <div class="dim" style="font-size:12px">
+    Blocks 16 / 8 / 4 (and 2 / 1 to finish edges that no bigger block reaches), aligned to the grid, ground at the bottom. A block is legal if it stays inside the footprint, does not overlap,
+    and either sits on the ground, on a placed block, or face-touches one from the side. Split turns a block into 8 halves.
+    Drag = orbit, wheel = zoom, right-drag = pan. <kbd>T</kbd> top view, <kbd>V</kbd> straight-on view. The block grid is offset to fit this footprint best (blocks of 16, 8 and 4 cover the most of it); green tint = where the current size fits.
+  </div>
+  <h2>Log</h2>
+  <div id="log"></div>
+</div>
+
+<div class="panel" id="banner"><span id="msg" class="dim">Pick a size and click on the ground inside the footprint.</span></div>
+
+<script src="vendor/three.min.js"></script>
+<script src="vendor/OrbitControls.js"></script>
+<script>
+const FOOTPRINTS = __FOOTPRINTS__;
+const N = 64;
+const idx = (x, y, z) => x + N * (y + N * z);
+
+// ---- state ------------------------------------------------------------------------------
+let fp = null;                 // fp[x][z] boolean
+let owner = new Int32Array(N * N * N).fill(-1);
+let pieces = [];               // {id, x, y, z, s, alive, hand, mesh}
+let logEv = [];                // full event log for export
+let episode = 1;
+let tool = 16;                 // 16 | 8 | 4 | 'split'
+let pending = null;            // piece id awaiting a judgment
+let ended = null;              // null | 'failed' | 'done'
+let newestId = -1;
+let labelCount = 0;
+let fpIndex = 0;
+let FIT = 0;
+let ORG = { x: 0, z: 0 };     // block grid origin = min corner of the footprint, so blocks sit flush with its edge
+function bestOffset() {
+  // integral image of the footprint, then try every grid offset (0..15, 0..15) and count the area that
+  // aligned 16, 8 then 4 blocks fully inside the footprint would cover. Offsets nest, so the hierarchy holds.
+  const I = Array.from({ length: N + 1 }, () => new Int32Array(N + 1));
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) I[x + 1][z + 1] = I[x][z + 1] + I[x + 1][z] - I[x][z] + (fp[x][z] ? 1 : 0);
+  const sum = (x, z, s) => I[x + s][z + s] - I[x][z + s] - I[x + s][z] + I[x][z];
+  let best = { area: -1, x: 0, z: 0 };
+  for (let ox = 0; ox < 16; ox++) for (let oz = 0; oz < 16; oz++) {
+    const cov = new Uint8Array(N * N); let area = 0;
+    for (const s of [16, 8, 4]) for (let x = ox % s; x + s <= N; x += s) for (let z = oz % s; z + s <= N; z += s) {
+      if (sum(x, z, s) !== s * s || cov[x * N + z]) continue;
+      let free = true; for (let i = 0; i < s && free; i++) for (let j = 0; j < s; j++) if (cov[(x + i) * N + z + j]) { free = false; break; }
+      if (!free) continue;
+      for (let i = 0; i < s; i++) for (let j = 0; j < s; j++) cov[(x + i) * N + z + j] = 1;
+      area += s * s;
+    }
+    if (area > best.area) best = { area, x: ox, z: oz };
+  }
+  return best;
+}
+const snap = (v, o, s) => o + Math.floor((v - o) / s) * s;
+
+// ---- three scene ------------------------------------------------------------------------
+const view = document.getElementById('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0f1216);
+const camera = new THREE.PerspectiveCamera(45, 1, 0.1, 1000);
+camera.position.set(32, 78, 122);   // straight-on so the grid reads axis-aligned, not diagonal
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.target.set(32, 8, 32);
+if (location.hash.includes('top')) { camera.position.set(32, 130, 32.01); }
+controls.update();
+scene.add(new THREE.HemisphereLight(0xffffff, 0x334455, 0.55));
+const sun = new THREE.DirectionalLight(0xffffff, 0.5);
+sun.position.set(60, 120, 30);
+scene.add(sun);
+
+const grid = new THREE.GridHelper(N, N / 4, 0x2f3a46, 0x1c232b);
+grid.position.set(N / 2, -0.02, N / 2);
+scene.add(grid);
+
+const groundGroup = new THREE.Group();
+scene.add(groundGroup);
+let groundPick = null;
+
+function buildGround() {
+  groundGroup.clear();
+  const shape = new THREE.PlaneGeometry(1.02, 1.02);
+  shape.rotateX(-Math.PI / 2);
+  const mat = new THREE.MeshBasicMaterial({ color: 0x35506b });
+  let count = 0;
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (fp[x][z]) count++;
+  const inst = new THREE.InstancedMesh(shape, mat, count);
+  const m = new THREE.Matrix4();
+  let i = 0;
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (fp[x][z]) {
+    m.setPosition(x + 0.5, 0, z + 0.5); inst.setMatrixAt(i++, m);
+  }
+  groundGroup.add(inst);
+  // invisible full-size plane used for picking so the cursor can also land outside the footprint
+  const pick = new THREE.Mesh(new THREE.PlaneGeometry(N, N).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ visible: false }));
+  pick.position.set(N / 2, 0, N / 2);
+  groundGroup.add(pick);
+  groundPick = pick;
+}
+
+const overlay = new THREE.Group(); scene.add(overlay);
+function updateOverlay() {
+  overlay.children.slice().forEach((c) => { overlay.remove(c); if (c.geometry) c.geometry.dispose(); });
+  if (!fp || tool === 'split') return;
+  const s = tool;
+  // block-grid lines for the current size, anchored at the footprint corner, over the footprint's bounding box
+  let x0 = 64, x1 = 0, z0 = 64, z1 = 0;
+  for (let x = 0; x < N; x++) for (let z = 0; z < N; z++) if (fp[x][z]) { x0 = Math.min(x0, x); x1 = Math.max(x1, x + 1); z0 = Math.min(z0, z); z1 = Math.max(z1, z + 1); }
+  const pts = [];
+  const fx = ORG.x + Math.floor((x0 - ORG.x) / s) * s, fz = ORG.z + Math.floor((z0 - ORG.z) / s) * s;
+  for (let x = fx; x <= x1; x += s) if (x >= x0) pts.push(x, 0.06, z0, x, 0.06, z1);
+  for (let z = fz; z <= z1; z += s) if (z >= z0) pts.push(x0, 0.06, z, x1, 0.06, z);
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pts, 3));
+  overlay.add(new THREE.LineSegments(g, new THREE.LineBasicMaterial({ color: 0x9fb4c9, transparent: true, opacity: 0.35 })));
+  // tint every aligned block position where a block of this size could go on the ground right now
+  const quads = [];
+  for (let x = ORG.x % s; x + s <= N; x += s) for (let z = ORG.z % s; z + s <= N; z += s) if (legality(x, 0, z, s)[0]) quads.push([x, z]);
+  if (quads.length) {
+    const inst = new THREE.InstancedMesh(new THREE.PlaneGeometry(s - 0.3, s - 0.3).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0x3ecf8e, transparent: true, opacity: 0.22, depthWrite: false }), quads.length);
+    const m = new THREE.Matrix4(); quads.forEach(([x, z], i) => { m.setPosition(x + s / 2, 0.08, z + s / 2); inst.setMatrixAt(i, m); });
+    overlay.add(inst);
+  }
+}
+const COLORS = { 32: 0x6b7fa8, 16: 0x5b8def, 8: 0x4fb3a5, 4: 0xd9a441, 2: 0xc774d9, 1: 0xe38b6a };
+function pieceMesh(p, highlight) {
+  const g = new THREE.BoxGeometry(p.s, p.s, p.s);
+  const mat = new THREE.MeshLambertMaterial({ color: COLORS[p.s] || 0xaaaaaa, emissive: highlight ? 0x444444 : 0x000000 });
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.position.set(p.x + p.s / 2, p.y + p.s / 2, p.z + p.s / 2);
+  mesh.userData.pid = p.id;
+  if (p.s >= 2) {
+    const e = new THREE.LineSegments(new THREE.EdgesGeometry(g), new THREE.LineBasicMaterial({ color: 0x0b0e12 }));
+    mesh.add(e);
+  }
+  return mesh;
+}
+const ghost = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshBasicMaterial({ color: 0x3ecf8e, transparent: true, opacity: 0.35 }));
+ghost.visible = false; scene.add(ghost);
+
+function resize() {
+  const w = innerWidth, h = innerHeight;
+  renderer.setSize(w, h); camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize); resize();
+
+// ---- rules ------------------------------------------------------------------------------
+function legality(x, y, z, s) {
+  if (x < 0 || y < 0 || z < 0 || x + s > N || y + s > N || z + s > N) return [false, 'outside the grid'];
+  for (let cx = x; cx < x + s; cx++) for (let cz = z; cz < z + s; cz++) if (!fp[cx][cz]) return [false, 'leaves the footprint'];
+  for (let cx = x; cx < x + s; cx++) for (let cy = y; cy < y + s; cy++) for (let cz = z; cz < z + s; cz++)
+    if (owner[idx(cx, cy, cz)] >= 0) return [false, 'overlaps another block'];
+  if (y === 0) return [true, 'on the ground'];
+  for (let cx = x; cx < x + s; cx++) for (let cz = z; cz < z + s; cz++) if (owner[idx(cx, y - 1, cz)] >= 0) return [true, 'supported from below'];
+  for (let cy = y; cy < y + s; cy++) for (let t = 0; t < s; t++) {
+    if (x > 0 && owner[idx(x - 1, cy, z + t)] >= 0) return [true, 'held from the side'];
+    if (x + s < N && owner[idx(x + s, cy, z + t)] >= 0) return [true, 'held from the side'];
+    if (z > 0 && owner[idx(x + t, cy, z - 1)] >= 0) return [true, 'held from the side'];
+    if (z + s < N && owner[idx(x + t, cy, z + s)] >= 0) return [true, 'held from the side'];
+  }
+  return [false, 'floating: nothing below or beside it'];
+}
+
+function addPiece(x, y, z, s, hand) {
+  const p = { id: pieces.length, x, y, z, s, alive: true, hand, mesh: null };
+  pieces.push(p);
+  for (let cx = x; cx < x + s; cx++) for (let cy = y; cy < y + s; cy++) for (let cz = z; cz < z + s; cz++) owner[idx(cx, cy, cz)] = p.id;
+  p.mesh = pieceMesh(p, false);
+  scene.add(p.mesh);
+  return p;
+}
+function removePiece(p) {
+  p.alive = false; scene.remove(p.mesh);
+  for (let cx = p.x; cx < p.x + p.s; cx++) for (let cy = p.y; cy < p.y + p.s; cy++) for (let cz = p.z; cz < p.z + p.s; cz++) owner[idx(cx, cy, cz)] = -1;
+}
+function setNewest(id) {
+  if (newestId >= 0 && pieces[newestId] && pieces[newestId].alive) pieces[newestId].mesh.material.emissive.setHex(0x000000);
+  newestId = id;
+  if (id >= 0 && pieces[id].alive) pieces[id].mesh.material.emissive.setHex(0x666666);
+}
+
+// ---- actions ----------------------------------------------------------------------------
+const $ = (id) => document.getElementById(id);
+function say(text, cls) { const m = $('msg'); m.textContent = text; m.className = cls || 'dim'; }
+function record(ev) { ev.t = Date.now(); ev.episode = episode; ev.footprint = FOOTPRINTS[fpIndex].name; logEv.push(ev); refresh(); }
+
+function place(x, y, z, s) {
+  if (pending !== null) { say('Judge the last piece first (Y / N / U).', 'warn'); return; }
+  if (ended) { say('Episode is over. Undo to continue from the last good piece, or Restart.', 'warn'); return; }
+  const [ok, why] = legality(x, y, z, s);
+  if (!ok) { say('Rejected: ' + why + '.', 'bad'); return; }
+  const p = addPiece(x, y, z, s, true);
+  setNewest(p.id); pending = p.id;
+  record({ type: 'place', id: p.id, x, y, z, s, support: why });
+  say(`Placed ${s}-block (${why}). Is this still a building?  Y / N / U`, 'ok');
+  refresh();
+}
+function splitPiece(p) {
+  if (pending !== null) { say('Judge the last piece first (Y / N / U).', 'warn'); return; }
+  if (ended) { say('Episode is over.', 'warn'); return; }
+  if (p.s <= 1) { say('A 1-block cannot be split further.', 'warn'); return; }
+  const h = p.s / 2; removePiece(p);
+  const kids = [];
+  for (const dx of [0, h]) for (const dy of [0, h]) for (const dz of [0, h]) kids.push(addPiece(p.x + dx, p.y + dy, p.z + dz, h, false).id);
+  setNewest(-1);
+  record({ type: 'split', parent: p.id, size: p.s, x: p.x, y: p.y, z: p.z, children: kids });
+  say(`Split a ${p.s}-block into eight ${h}-blocks.`, 'ok');
+}
+function judge(v) {
+  if (pending === null) return;
+  const p = pieces[pending];
+  record({ type: 'judge', id: p.id, verdict: v, s: p.s });
+  labelCount++;
+  pending = null;
+  if (v === 'no') {
+    ended = 'failed';
+    p.mesh.material.color.setHex(0xff5d5d);
+    say('Not a building. Episode ends with a negative reward at that piece. Undo to continue from the last good state.', 'bad');
+  } else {
+    say(v === 'yes' ? 'Labelled: still a building. Keep placing, split, or press Done.' : 'Labelled: unsure (queued for relabelling).', v === 'yes' ? 'ok' : 'warn');
+  }
+  refresh();
+}
+function finish() {
+  if (pending !== null) { say('Judge the last piece first.', 'warn'); return; }
+  if (ended) return;
+  if (!pieces.some((p) => p.alive)) { say('Nothing built yet.', 'warn'); return; }
+  $('finaljudge').style.display = 'flex';
+  say('Is the whole stack a good, finished building?', 'warn');
+}
+function finalJudge(good) {
+  record({ type: 'final', verdict: good ? 'good' : 'not_good', pieces: pieces.filter((p) => p.alive).length });
+  labelCount++; ended = 'done'; $('finaljudge').style.display = 'none';
+  say(good ? 'Finished: accepted (positive reward).' : 'Finished: rejected (negative reward).', good ? 'ok' : 'bad');
+  refresh();
+}
+function undo() {
+  // undo the most recent place or split, and any judgment on it
+  for (let i = logEv.length - 1; i >= 0; i--) {
+    const ev = logEv[i];
+    if (ev.type === 'place') {
+      const p = pieces[ev.id]; if (p.alive) removePiece(p);
+      pending = null; ended = null; setNewest(-1); $('finaljudge').style.display = 'none';
+      if (ev.episode === episode && logEv.some((e) => e.episode === episode && e.type === 'judge' && e.verdict === 'no' && e.id === ev.id)) episode++;
+      record({ type: 'undo', undid: 'place', id: ev.id }); say('Undid the last piece.', 'ok'); return;
+    }
+    if (ev.type === 'split') {
+      const kids = ev.children.map((k) => pieces[k]);
+      if (kids.some((k) => !k.alive)) { say('Cannot undo: a child of that split changed.', 'warn'); return; }
+      kids.forEach(removePiece);
+      const p = pieces[ev.parent]; p.alive = true; scene.add(p.mesh);
+      for (let cx = p.x; cx < p.x + p.s; cx++) for (let cy = p.y; cy < p.y + p.s; cy++) for (let cz = p.z; cz < p.z + p.s; cz++) owner[idx(cx, cy, cz)] = p.id;
+      ended = null; setNewest(-1);
+      record({ type: 'undo', undid: 'split', parent: ev.parent }); say('Undid the split.', 'ok'); return;
+    }
+    if (ev.type === 'undo') continue;
+  }
+  say('Nothing to undo.', 'warn');
+}
+function reset() {
+  pieces.forEach((p) => { if (p.alive) scene.remove(p.mesh); });
+  pieces = []; owner.fill(-1); pending = null; ended = null; newestId = -1;
+  $('finaljudge').style.display = 'none'; episode++;
+  record({ type: 'restart' });
+  say('Restarted. Pick a size and click on the ground inside the footprint.', 'dim');
+}
+
+// ---- UI ---------------------------------------------------------------------------------
+function refresh() {
+  updateOverlay();
+  const alive = pieces.filter((p) => p.alive);
+  let vol = 0, top = 0;
+  alive.forEach((p) => { vol += p.s ** 3; top = Math.max(top, p.y + p.s); });
+  $('s_pieces').textContent = alive.length;
+  $('s_hand').textContent = alive.filter((p) => p.hand).length;
+  $('s_split').textContent = logEv.filter((e) => e.type === 'split').length - logEv.filter((e) => e.type === 'undo' && e.undid === 'split').length;
+  $('s_vol').textContent = vol; $('s_h').textContent = top; $('s_rh').textContent = FOOTPRINTS[fpIndex].real_height_vox;
+  $('s_ep').textContent = episode; $('s_lab').textContent = labelCount;
+  $('jy').disabled = $('jn').disabled = $('ju').disabled = pending === null;
+  $('log').textContent = logEv.slice(-14).map((e) => {
+    if (e.type === 'place') return `place ${e.s} @ (${e.x},${e.y},${e.z}) [${e.support}]`;
+    if (e.type === 'split') return `split ${e.size} @ (${e.x},${e.y},${e.z})`;
+    if (e.type === 'judge') return `judge ${e.verdict} (${e.s}-block)`;
+    if (e.type === 'final') return `final ${e.verdict}`;
+    return e.type + (e.undid ? ' ' + e.undid : '');
+  }).join('\n');
+}
+function buildTools() {
+  const box = $('tools'); box.innerHTML = '';
+  [[16, '1'], [8, '2'], [4, '3'], [2, '4'], [1, '5'], ['split', 'S']].forEach(([t, k]) => {
+    const b = document.createElement('button');
+    b.innerHTML = `<kbd>${k}</kbd> ${t === 'split' ? 'Split' : t + '-block'}`;
+    b.className = tool === t ? 'on' : '';
+    b.onclick = () => { tool = t; buildTools(); };
+    box.appendChild(b);
+  });
+}
+function loadFootprint(i) {
+  pieces.forEach((p) => { if (p.alive) scene.remove(p.mesh); });
+  pieces = []; owner.fill(-1); pending = null; ended = null; newestId = -1; fpIndex = i;
+  fp = FOOTPRINTS[i].fp.map((row) => [...row].map((c) => c === '1'));
+  { const b = bestOffset(); ORG = { x: b.x, z: b.z }; FIT = b.area; }
+  buildGround();
+  $('fpinfo').textContent = `area ${FOOTPRINTS[i].area} cells, real building was ${FOOTPRINTS[i].real_height_vox} voxels tall; best-fit grid covers ${Math.round(100 * FIT / FOOTPRINTS[i].area)}% with blocks of 16/8/4`;
+  $('finaljudge').style.display = 'none'; episode++;
+  logEv.push({ type: 'load', footprint: FOOTPRINTS[i].name, t: Date.now(), episode });
+  refresh();
+  say('Pick a size and click on the ground inside the footprint.', 'dim');
+}
+FOOTPRINTS.forEach((f, i) => { const o = document.createElement('option'); o.value = i; o.textContent = f.name; $('fpsel').appendChild(o); });
+$('fpsel').onchange = (e) => loadFootprint(+e.target.value);
+$('jy').onclick = () => judge('yes'); $('jn').onclick = () => judge('no'); $('ju').onclick = () => judge('unsure');
+$('done').onclick = finish; $('undo').onclick = undo; $('reset').onclick = reset;
+$('fg').onclick = () => finalJudge(true); $('fb').onclick = () => finalJudge(false);
+$('export').onclick = () => {
+  const blob = new Blob([JSON.stringify({ prototype: 'building_game #194', labels: logEv }, null, 1)], { type: 'application/json' });
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'building_game_labels.json'; a.click();
+};
+addEventListener('keydown', (e) => {
+  const k = e.key.toLowerCase();
+  if (k === '1') tool = 16; else if (k === '2') tool = 8; else if (k === '3') tool = 4; else if (k === '4') tool = 2; else if (k === '5') tool = 1; else if (k === 's') tool = 'split';
+  else if (k === 'y') judge('yes'); else if (k === 'n') judge('no'); else if (k === 'u') judge('unsure');
+  else if (k === 't') { camera.position.set(32, 130, 32.01); controls.target.set(32, 0, 32); controls.update(); } else if (k === 'v') { camera.position.set(32, 78, 122); controls.target.set(32, 8, 32); controls.update(); }
+  else if (k === 'd') finish(); else if (k === 'backspace') undo(); else return;
+  buildTools();
+});
+
+// ---- pointer: aligned ghost + click -----------------------------------------------------
+const ray = new THREE.Raycaster(); const ptr = new THREE.Vector2();
+let hover = null;   // {x,y,z,s} for placement or {piece} for split
+function pick(ev) {
+  const r = renderer.domElement.getBoundingClientRect();
+  ptr.set(((ev.clientX - r.left) / r.width) * 2 - 1, -((ev.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(ptr, camera);
+  const meshes = pieces.filter((p) => p.alive).map((p) => p.mesh).concat(groundPick ? [groundPick] : []);
+  const hit = ray.intersectObjects(meshes, false)[0];
+  return hit || null;
+}
+function updateHover(ev) {
+  const hit = pick(ev); hover = null; ghost.visible = false;
+  if (!hit) return;
+  if (tool === 'split') {
+    if (hit.object.userData.pid !== undefined) hover = { piece: pieces[hit.object.userData.pid] };
+    return;
+  }
+  const n = hit.face ? hit.face.normal.clone() : new THREE.Vector3(0, 1, 0);
+  const q = hit.point.clone().addScaledVector(n, 0.02);
+  const s = tool;
+  const x = snap(q.x, ORG.x, s), y = Math.floor(q.y / s) * s, z = snap(q.z, ORG.z, s);
+  const [ok] = legality(x, y, z, s);
+  ghost.geometry.dispose(); ghost.geometry = new THREE.BoxGeometry(s, s, s);
+  ghost.position.set(x + s / 2, y + s / 2, z + s / 2);
+  ghost.material.color.setHex(ok ? 0x3ecf8e : 0xff5d5d); ghost.visible = true;
+  hover = { x, y, z, s };
+}
+let down = null;
+renderer.domElement.addEventListener('pointermove', updateHover);
+renderer.domElement.addEventListener('pointerdown', (e) => { down = { x: e.clientX, y: e.clientY }; });
+renderer.domElement.addEventListener('pointerup', (e) => {
+  if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 4) return; // it was an orbit drag
+  updateHover(e);
+  if (!hover) return;
+  if (hover.piece) splitPiece(hover.piece); else place(hover.x, hover.y, hover.z, hover.s);
+});
+
+// test hooks for automated checks
+window.game = { legality, place, splitPiece, judge, finish, finalJudge, undo, reset, get pieces() { return pieces; }, get logEv() { return logEv; }, loadFootprint, get owner() { return owner; } };
+
+buildTools(); { const m = location.hash.match(/fp(\d+)/); const i0 = m ? +m[1] : 0; $('fpsel').value = i0; loadFootprint(i0); }
+// ---- demo mode (open game.html#demo): pre-places a few blocks so a screenshot shows a built state -------
+if (location.hash.includes('demo')) {
+  let n = 0;
+  outer: for (let x = ORG.x % 16; x < 64; x += 16) for (let z = ORG.z % 16; z < 64; z += 16) if (n < 3 && legality(x, 0, z, 16)[0]) { place(x, 0, z, 16); judge('yes'); n++; if (n === 1) { place(x, 16, z, 8); judge('yes'); place(x + 8, 16, z, 8); judge('unsure'); } }
+  const big = pieces.find((p) => p.alive && p.s === 16);
+  if (big) splitPiece(big);
+  const s8 = pieces.find((p) => p.alive && p.s === 8 && p.y === 16);
+  if (s8) place(s8.x, 16 + 8, s8.z, 4);
+}
+
+// ---- self-test (open game.html#selftest; results are written into <pre id="selftest">) -----
+if (location.hash === '#selftest') {
+  const g = window.game, out = {};
+  let spot = null;
+  for (let x = 0; x < 64 && !spot; x += 8) for (let z = 0; z < 64 && !spot; z += 8) { if (g.legality(x, 0, z, 8)[0]) spot = [x, z]; }
+  const [sx, sz] = spot; out.spot = spot;
+  out.floating = g.legality(sx, 8, sz, 8);
+  g.place(sx, 0, sz, 8); out.pieces_after_place = g.pieces.length;
+  g.place(sx + 8, 0, sz, 8); out.blocked_until_judged = g.pieces.length === 1;
+  g.judge('yes');
+  out.on_top = g.legality(sx, 8, sz, 8);
+  g.place(sx, 8, sz, 8); g.judge('unsure');
+  out.overlap = g.legality(sx, 4, sz, 4);
+  out.outside = g.legality(-8, 0, 0, 8);
+  out.footprint_reject = null; for (let x = 0; x < 64; x += 8) for (let z = 0; z < 64; z += 8) { const r = g.legality(x, 0, z, 8); if (!r[0] && r[1] === 'leaves the footprint') out.footprint_reject = r; }
+  g.splitPiece(g.pieces.find((p) => p.alive && p.s === 8 && p.y === 0));
+  out.alive_after_split = g.pieces.filter((p) => p.alive).length;          // 1 top + 8 children = 9
+  const before = g.pieces.length; g.place(sx + 8, 0, sz, 8); out.placed_beside = g.pieces.length === before + 1;
+  g.judge('no'); g.place(sx + 16, 0, sz, 8); out.blocked_after_no = g.pieces.length === before + 1;
+  g.undo(); out.after_undo_alive = g.pieces.filter((p) => p.alive).length;
+  out.log = g.logEv.map((e) => e.type).join(',');
+  const pre = document.createElement('pre'); pre.id = 'selftest'; pre.textContent = JSON.stringify(out); document.body.appendChild(pre);
+}
+
+(function loop() { requestAnimationFrame(loop); controls.update(); renderer.render(scene, camera); })();
+</script>
+</body>
+</html>
