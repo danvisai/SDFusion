@@ -75,18 +75,19 @@
 
 %---------------------------------------------------------------------
 \begin{abstract}
-\emph{Background.} Games, simulation and digital twins need a 3D model of every building, yet most
-are modelled by hand although the 2D footprint is almost free, and a generated mesh is frozen: it
-cannot be changed without regenerating the building.
+\emph{Background.} 3D building models are essential assets for games, simulation and digital twins,
+yet most are still modelled by hand although the 2D footprint is almost free. Generative methods
+automate this, but the resulting mesh is frozen: it cannot be edited without regenerating the building.
 \emph{Objective.} We ask whether a building can be generated from its footprint and height as something a user
-can still edit. \emph{Methods.} The model predicts a short, typed carving program (\texttt{Layer},
-\texttt{Ramp}, \texttt{CutRoof}) over a height field on the footprint, and a deterministic compiler
-realizes it as a watertight solid. We score it on 411 held-out real buildings that genuinely need
-carving, against a footprint extrusion and a 34{,}909-building retrieval baseline.
-\emph{Results.} The representation reproduces ground truth at 3D IoU \textbf{0.9826} within four
-operations and \textbf{0.9981} within sixteen. The learned generator leaves surplus volume
-(\texttt{extra}) of \textbf{0.0603} at 3D IoU \textbf{0.8948}, against 0.1031 and 0.8355 for
-retrieval, and degenerates on 2.7\% of buildings where retrieval degenerates on 15.8\%.
+can still edit. \emph{Methods.} (1) \emph{Data:} real buildings, 411 of them held out for testing.
+(2) \emph{Representation:} a building is a short list of editable steps (layer, slope, roof cut).
+(3) \emph{Realization:} fixed rules, not a neural network, turn the list into a watertight solid.
+(4) \emph{Scoring:} volume missed, volume left over and failures, against plain extrusion and retrieval of
+34{,}909 real buildings.
+\emph{Results.} Few steps suffice: the list matches the real building at 3D IoU (overlap, 1 is perfect)
+\textbf{0.9826} with four steps and \textbf{0.9981} with sixteen, so editability costs little accuracy.
+From the footprint alone, the generator leaves less surplus than retrieval (\textbf{0.0603} vs 0.1031), overlaps more
+(\textbf{0.8948} vs 0.8355) and fails on 2.7\% of buildings vs 15.8\%.
 \emph{Conclusion.} Editable programs can be generated from footprints better than retrieval,
 and the pipeline turns an OpenStreetMap tile into 62 buildings with no manual modelling.
 \end{abstract}
@@ -117,8 +118,9 @@ height-field arm returns the extrusion exactly.}
 \section{Introduction}
 %=====================================================================
 Every unique building in a game level, a crowd simulation or a city digital twin is
-still modelled by hand, while the 2D footprint is nearly free from OpenStreetMap, a parcel file or a
-quick sketch. Footprint-conditioned 3D generation is therefore a useful primitive for procedural
+still modelled by hand, while its 2D footprint, the outline of the building seen from above, is nearly
+free: OpenStreetMap, the open volunteer-built world map, already outlines millions of buildings. Footprint-conditioned
+3D generation, which produces a building that fits a given footprint, is therefore a useful primitive for procedural
 content, architectural massing~\cite{caetano2020computational} and digital
 twins~\cite{ketzler2020digitaltwins}. But a generated mesh solves half the problem: a designer needs
 to raise this wing or cut that courtyard, and a frozen mesh can only be regenerated, losing every
@@ -130,10 +132,9 @@ We want a generator whose output stays editable, so the generated object is a
 footprint, compiled deterministically into a watertight solid. The program is what the model predicts,
 what a user edits and what is stored. We ask whether a short program can express real
 buildings, whether a model can predict one from footprint and height better than retrieving a similar
-real building, and whether this scales to a town. It needs only a footprint and a height as input.
+real building, and whether this scales to a town.
 
-Section~2 reviews related systems, Section~3 describes the method, Section~4 reports the project's
-three phases and the final results, and Section~5 discusses limits and next steps.
+Section~2 reviews related systems, Section~3 the method, Section~4 the results, and Section~5 limits and next steps.
 
 %=====================================================================
 \section{Related work}
@@ -189,12 +190,12 @@ and overlap with the input, so returning it earns no credit.
 The project ran in three phases, each prompted by the last. We report each, then the final results.
 
 \subsection{Phases and iterations}
-\textbf{Phase A: does a learned prior help?}~\cite{simhadri2025generativetowns} We first compared
-conditioning on a prior with naive conditioning. Injecting the footprint as a 3D volume rather than a 2D image cut mean Chamfer
-distance roughly 3$\times$ (0.3313 $\to$ 0.1068).
+\textbf{Phase A: does a model trained on real buildings help?}~\cite{simhadri2025generativetowns} A diffusion model
+trained on real buildings learns what buildings generally look like (a \emph{learned prior}, not a copy of one).
+Giving it the footprint as a 3D volume, not a 2D image, cut mean Chamfer distance roughly 3$\times$ (0.3313 $\to$ 0.1068).
 
-\textbf{Phase B: how should the prior be used?} Sampling from noise degenerates at our data scale, so we projected a crude blockout onto the real-building manifold by partial noising and
-denoising. Median footprint IoU roughly doubled (0.30 $\to$ 0.61) and held at 277 buildings
+\textbf{Phase B: how should the prior be used?} Generating from pure noise fails at our data scale, so we
+add partial noise to a crude blockout and let the prior denoise it toward a realistic building. Median footprint IoU roughly doubled (0.30 $\to$ 0.61) and held at 277 buildings
 (massing IoU 0.472 against 0.390). This is the 3D analogue of SDEdit~\cite{meng2022sdedit}, and the
 \emph{same} operator applied to a user's sculpt is the edit. It recovered massing, not part-by-part editability.
 
@@ -243,8 +244,7 @@ codec ceiling              & 0.0007 & 0.0015 & 0.0049 & 0.9977 & --- \\
   \centering
   \includegraphics[width=0.40\columnwidth]{figures/fig_heightmap.png}
   % [IMG 2]
-  \caption{Program recovery: footprint, true height field, replayed field, residual, and the
-  recovered operation string.}
+  \caption{Program recovery: footprint, true and replayed height fields, residual, operations.}
   \label{fig:heightmap}
 \end{figure}
 
@@ -253,8 +253,8 @@ codec ceiling              & 0.0007 & 0.0015 & 0.0049 & 0.9977 & --- \\
   \includegraphics[height=48pt]{figures/fig_teaser.png}\hfill
   \includegraphics[height=48pt]{figures/fig_site.png}
   % [IMG 3] + [IMG 4]
-  \caption{Town scale. \textbf{Left:} OpenStreetMap footprints, coloured by style, become 62 generated buildings.
-  \textbf{Right:} compiled solids with site context.}
+  \caption{Town scale. \textbf{Left:} OpenStreetMap footprints become 62 generated buildings.
+  \textbf{Right:} compiled solids in context.}
   \label{fig:site}
 \end{figure}
 
