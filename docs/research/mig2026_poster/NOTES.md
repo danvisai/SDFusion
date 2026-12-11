@@ -20,6 +20,13 @@ scoring. "How we got here" is merged into Results as "Phases and iterations", an
 steps" is now "Discussion and future work". Fig. 1 moved next to Results. The CCS block was dropped
 to keep the body on 2 pages, and the citation list was cut to the key papers.
 
+## The methods behind this poster
+
+`methods/` holds one directory per research approach (m1 to m11) plus shared data, each with the
+approach, data inputs, algorithm, outputs, what worked and what did not, and a `verify.sh`. This
+poster reports only m5's results and cites the others as Phases A to C. Start at `methods/README.md`;
+the latest verification run, including a live reproduction of Table 1, is `methods/VERIFICATION.md`.
+
 ## The call, and how this file complies
 
 From <https://mig.siggraph.org/2026/posters.htm>, checked 2026-10-02.
