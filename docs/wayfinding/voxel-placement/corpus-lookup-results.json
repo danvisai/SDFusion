@@ -1,0 +1,24 @@
+{
+ "n_prefixes": 20000,
+ "corpus_buildings": 24000,
+ "L1_max_coverage": {
+  "M1_auc": 0.50009984375,
+  "M2_paired_acc": 0.500075
+ },
+ "L2_log_full_containments": {
+  "M1_auc": 0.5027427175,
+  "M2_paired_acc": 0.55085
+ },
+ "model_armA": {
+  "M1_auc": 0.82254103,
+  "M2_paired_acc": 0.809925
+ },
+ "spearman_model_vs": {
+  "L1": -0.004278192803767278,
+  "L2": -0.01407918146971659
+ },
+ "share_full_containment": {
+  "real": 0.99855,
+  "swap": 0.99835
+ }
+}

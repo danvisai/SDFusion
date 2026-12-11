@@ -1,0 +1,160 @@
+{
+ "real_score": 3.863938093185425,
+ "taper": {
+  "1": {
+   "n": 300,
+   "ks": {
+    "S1_max_height": 0.1,
+    "S2_footprint_coverage": 0.20333333333333334,
+    "S3_components": 0.023333333333333334,
+    "S4_exposed_faces_per_cell": 0.16,
+    "S5_share_in_blocks_ge16": 0.2966666666666667,
+    "S6_height_variance": 0.32666666666666666,
+    "S7_ground_contact_share": 0.07,
+    "S8_unsupported_below_share": 0.11
+   },
+   "median": {
+    "S1_max_height": 9.0,
+    "S2_footprint_coverage": 1.0,
+    "S3_components": 1.0,
+    "S4_exposed_faces_per_cell": 1.0159059071689005,
+    "S5_share_in_blocks_ge16": 0.0,
+    "S6_height_variance": 0.44626913265306123,
+    "S7_ground_contact_share": 0.14201575658788373,
+    "S8_unsupported_below_share": 0.0
+   },
+   "completion": 0.92,
+   "mean_blocks": 384.71,
+   "validator_score_per_placement": 2.6975629671596115,
+   "mean_z": 2.1856472119715455,
+   "mean_pen": 0.0,
+   "mean_dG": 0.0,
+   "share_differs_from_validator_choice": 0.0,
+   "audit_auc": 0.8999944444444444
+  },
+  "8": {
+   "n": 300,
+   "ks": {
+    "S1_max_height": 0.19666666666666666,
+    "S2_footprint_coverage": 0.38,
+    "S3_components": 0.06333333333333334,
+    "S4_exposed_faces_per_cell": 0.19666666666666666,
+    "S5_share_in_blocks_ge16": 0.19333333333333333,
+    "S6_height_variance": 0.3466666666666667,
+    "S7_ground_contact_share": 0.03333333333333333,
+    "S8_unsupported_below_share": 0.05333333333333334
+   },
+   "median": {
+    "S1_max_height": 10.0,
+    "S2_footprint_coverage": 1.0,
+    "S3_components": 1.0,
+    "S4_exposed_faces_per_cell": 1.046036339352792,
+    "S5_share_in_blocks_ge16": 0.158182151365219,
+    "S6_height_variance": 0.9395885456892219,
+    "S7_ground_contact_share": 0.13466223905378433,
+    "S8_unsupported_below_share": 0.0
+   },
+   "completion": 0.99,
+   "mean_blocks": 294.25,
+   "validator_score_per_placement": 5.804071571225072,
+   "mean_z": 4.320051581579374,
+   "mean_pen": 0.0,
+   "mean_dG": 0.0,
+   "share_differs_from_validator_choice": 0.0,
+   "audit_auc": 0.8898
+  },
+  "64": {
+   "n": 300,
+   "ks": {
+    "S1_max_height": 0.2733333333333333,
+    "S2_footprint_coverage": 0.3566666666666667,
+    "S3_components": 0.04666666666666667,
+    "S4_exposed_faces_per_cell": 0.18666666666666668,
+    "S5_share_in_blocks_ge16": 0.21,
+    "S6_height_variance": 0.45,
+    "S7_ground_contact_share": 0.03,
+    "S8_unsupported_below_share": 0.04666666666666667
+   },
+   "median": {
+    "S1_max_height": 10.0,
+    "S2_footprint_coverage": 1.0,
+    "S3_components": 1.0,
+    "S4_exposed_faces_per_cell": 1.0517548845470692,
+    "S5_share_in_blocks_ge16": 0.14191086982606416,
+    "S6_height_variance": 1.0581972852943016,
+    "S7_ground_contact_share": 0.13852500722253602,
+    "S8_unsupported_below_share": 0.0
+   },
+   "completion": 0.99,
+   "mean_blocks": 286.58666666666664,
+   "validator_score_per_placement": 6.515548243964003,
+   "mean_z": 4.818453066919328,
+   "mean_pen": 0.0,
+   "mean_dG": 0.0,
+   "share_differs_from_validator_choice": 0.0,
+   "audit_auc": 0.9087000000000001
+  },
+  "512": {
+   "n": 300,
+   "ks": {
+    "S1_max_height": 0.31333333333333335,
+    "S2_footprint_coverage": 0.32666666666666666,
+    "S3_components": 0.03,
+    "S4_exposed_faces_per_cell": 0.19333333333333333,
+    "S5_share_in_blocks_ge16": 0.20666666666666667,
+    "S6_height_variance": 0.44333333333333336,
+    "S7_ground_contact_share": 0.03,
+    "S8_unsupported_below_share": 0.04666666666666667
+   },
+   "median": {
+    "S1_max_height": 10.0,
+    "S2_footprint_coverage": 1.0,
+    "S3_components": 1.0,
+    "S4_exposed_faces_per_cell": 1.0490745183435446,
+    "S5_share_in_blocks_ge16": 0.0,
+    "S6_height_variance": 1.0,
+    "S7_ground_contact_share": 0.13536165849527387,
+    "S8_unsupported_below_share": 0.0
+   },
+   "completion": 0.9933333333333333,
+   "mean_blocks": 295.5366666666667,
+   "validator_score_per_placement": 6.430611103470437,
+   "mean_z": 4.982853197483783,
+   "mean_pen": 0.0,
+   "mean_dG": 0.0,
+   "share_differs_from_validator_choice": 0.0,
+   "audit_auc": 0.9147777777777779
+  }
+ },
+ "illegal": {
+  "1": [
+   115413,
+   0
+  ],
+  "8": [
+   88275,
+   0
+  ],
+  "64": [
+   85976,
+   0
+  ],
+  "512": [
+   88661,
+   0
+  ]
+ },
+ "gates": {
+  "T0": true,
+  "T1": false,
+  "T2": true
+ },
+ "rise": {
+  "taper": [
+   0.21333333333333335,
+   -0.04000000000000001
+  ],
+  "cover_s1": 0.34333333333333327
+ },
+ "verdict": "TAPER HELPS, EXPLOIT REMAINS"
+}

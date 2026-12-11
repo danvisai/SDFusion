@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Policy Arena</title>
+<style>
+:root{--bg:#0f1218;--card:#181d27;--ink:#e6e9ef;--mut:#8b93a3;--line:#2a3140;--a:#4f8cff;--b:#f59e0b;--win:#34d399}
+@media (prefers-color-scheme: light){:root{--bg:#f4f5f8;--card:#fff;--ink:#1b2030;--mut:#5d6578;--line:#dde1ea}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:14px/1.4 system-ui,sans-serif;padding:16px}
+h1{font-size:18px;margin:0 0 2px}.sub{color:var(--mut);margin-bottom:12px}
+.top{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1fr);gap:12px}
+@media(max-width:800px){.top{grid-template-columns:1fr}}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px}
+.card h2{font-size:13px;margin:0 0 6px;color:var(--mut);font-weight:600}
+canvas{width:100%;display:block}
+.tabs{display:flex;gap:6px;margin:12px 0 8px;flex-wrap:wrap;align-items:center}
+button{background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer}
+button.on{border-color:var(--a);color:var(--a)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:10px}
+.ag{position:relative;padding:6px}.ag.win{border-color:var(--win);box-shadow:0 0 0 1px var(--win)}
+.ag .meta{display:flex;justify-content:space-between;font-size:12px;color:var(--mut)}
+.bar{height:5px;background:var(--line);border-radius:3px;margin-top:4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--a)}
+.win .bar i{background:var(--win)}.crown{color:var(--win);font-weight:700}
+.sm canvas{background:transparent}
+.legend{font-size:12px;color:var(--mut);display:flex;gap:12px;margin-top:4px}
+.legend b{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:4px;vertical-align:-1px}
+</style></head><body>
+<h1>Policy Arena</h1>
+<div class="sub" id="sub">loading...</div>
+<div class="top">
+  <div class="card"><h2>Training loss (listwise, lower is better)</h2><canvas id="loss" height="200"></canvas>
+    <div class="legend"><span><b style="background:var(--b)"></b>P1 (no height input)</span><span><b style="background:var(--a)"></b>PH (height plane, training now)</span></div></div>
+  <div class="card"><h2>Scoreboard: own-building IoU of the current checkpoint's agents</h2><canvas id="score" height="200"></canvas>
+    <div class="legend"><span><b style="background:var(--win)"></b>best agent</span><span><b style="background:var(--a)"></b>other agents</span><span>dashed = extruded box</span></div></div>
+</div>
+<div class="tabs" id="tabs"></div>
+<h2 class="sub" style="margin:4px 0">Real building: three views, one camera</h2>
+<div class="grid" id="inspect" style="margin-bottom:12px"></div>
+<h2 class="sub" style="margin:4px 0">Agents</h2>
+<div class="grid" id="grid"></div>
+<p class="sub">Each agent places blocks one at a time from the current checkpoint's softmax (T = 1), on the same footprint and volume budget, given the regressor's predicted height plane. The score is IoU with the real building. The checkpoint is saved once per epoch, so the arena refreshes then. This is a viewer: nothing here updates the policy.</p>
+<script>
+const $=s=>document.querySelector(s);
+const BUILD='2026-11-19 raster';
+function showErr(m){const e=$('#sub');if(e)e.textContent='page error: '+m+' ('+BUILD+')';console.error(m)}
+window.addEventListener('error',ev=>showErr(ev.message+' @'+ev.lineno));window.addEventListener('unhandledrejection',ev=>showErr(String(ev.reason)));let data=null,fi=0,t0=performance.now(),lastRound=-1;
+const css=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+let yaw=0,spin=true,lastT=performance.now(),lastDraw=0;
+// agents: 2D painter (a few hundred blocks, redrawn only while they are still building)
+function iso(ctx,blocks,cells,W,H,upto){
+  ctx.clearRect(0,0,W,H);const k=W/150,ox=W/2,oy=H*0.66-32*k,c=1,sn=0;
+  const P=(x,y,z)=>[ox+(x-z)*k*0.866,oy+(x+z)*k*0.5-y*k];
+  const poly=(pts,col)=>{ctx.beginPath();pts.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.closePath();ctx.fillStyle=col;ctx.fill()};
+  cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;poly([P(x,0,z),P(x+4,0,z),P(x+4,0,z+4),P(x,0,z+4)],'rgba(130,140,160,.22)')}}));
+  const bs=blocks.slice(0,upto).slice().sort((a,b)=>(a[0]+a[1]+a[2])-(b[0]+b[1]+b[2]));
+  for(const [x,y,z,s] of bs){const base=[`hsl(${210-y*1.2},55%,64%)`,`hsl(${210-y*1.2},55%,44%)`,`hsl(${210-y*1.2},55%,34%)`];
+    poly([P(x,y+s,z),P(x+s,y+s,z),P(x+s,y+s,z+s),P(x,y+s,z+s)],base[0]);
+    poly([P(x,y,z+s),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x,y+s,z+s)],base[1]);
+    poly([P(x+s,y,z),P(x+s,y,z+s),P(x+s,y+s,z+s),P(x+s,y+s,z)],base[2]);}
+}
+const meshes={};
+async function loadMesh(b){if(meshes[b])return;meshes[b]='loading';try{const m=await (await fetch('mesh_'+b+'.json?'+Date.now())).json();
+  const v=Float32Array.from(m.v),f=Int32Array.from(m.f),n=f.length/3,N=new Float32Array(n*3);
+  for(let t=0;t<n;t++){const a=f[t*3]*3,b2=f[t*3+1]*3,c=f[t*3+2]*3;
+    const ux=v[b2]-v[a],uy=v[b2+1]-v[a+1],uz=v[b2+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];
+    let nx=uy*wz-uz*wy,ny=uz*wx-ux*wz,nz=ux*wy-uy*wx;const l=Math.hypot(nx,ny,nz)||1;N[t*3]=nx/l;N[t*3+1]=ny/l;N[t*3+2]=nz/l}
+  meshes[b]={v,f,N,n};build()}catch(e){meshes[b]=null;showErr('mesh '+b+': '+e)}}
+
+// ---- software depth-buffer renderer (orthographic, viewer at +x +y +z, yaw about the footprint centre) ----
+const SS=2;
+function hsl2rgb(h,s,l){h=(((h%360)+360)%360)/360;s/=100;l/=100;const f=n=>{const k=(n+h*12)%12;return l-s*Math.min(l,1-l)*Math.max(-1,Math.min(k-3,9-k,1))};return [Math.round(f(0)*255),Math.round(f(8)*255),Math.round(f(4)*255)]}
+const pack=(r,g,b,a=255)=>((a<<24)|(b<<16)|(g<<8)|r)>>>0;
+const SHADE_MESH=Array.from({length:65},(_,i)=>{const [r,g,b]=hsl2rgb(30,12,48+i/64*38);return pack(r,g,b)});
+class Raster{
+  constructor(W,H){this.W=W;this.H=H;this.px=new Uint32Array(W*H);this.z=new Float32Array(W*H);this.id=new Int32Array(W*H);this.clear()}
+  clear(){this.px.fill(0);this.z.fill(-1e9);this.id.fill(0)}
+  tri(ax,ay,az,bx,by,bz,cx,cy,cz,rgba,id){
+    const W=this.W,d=(bx-ax)*(cy-ay)-(cx-ax)*(by-ay);if(d>-1e-9&&d<1e-9)return;const inv=1/d;
+    const x0=Math.max(0,Math.floor(Math.min(ax,bx,cx))),x1=Math.min(W-1,Math.ceil(Math.max(ax,bx,cx)));
+    const y0=Math.max(0,Math.floor(Math.min(ay,by,cy))),y1=Math.min(this.H-1,Math.ceil(Math.max(ay,by,cy)));
+    for(let y=y0;y<=y1;y++){const py=y+.5;for(let x=x0;x<=x1;x++){const px=x+.5;
+      const w1=((px-ax)*(cy-ay)-(cx-ax)*(py-ay))*inv,w2=((bx-ax)*(py-ay)-(px-ax)*(by-ay))*inv,w0=1-w1-w2;
+      if(w0<-1e-4||w1<-1e-4||w2<-1e-4)continue;const z=w0*az+w1*bz+w2*cz,i=y*W+x;
+      if(z>this.z[i]){this.z[i]=z;this.px[i]=rgba;this.id[i]=id}}}}
+}
+function projector(W,H,ang){const k=W/150,ox=W/2,oy=H*0.66-32*k,c=Math.cos(ang),s=Math.sin(ang);
+  return (x,y,z)=>{const dx=x-32,dz=z-32,X=dx*c-dz*s+32,Z=dx*s+dz*c+32;return [ox+(X-Z)*k*0.866,oy+(X+Z)*k*0.5-y*k,X+y+Z]}}
+const LIGHT=[0.35,0.8,0.5],LL=Math.hypot(...LIGHT);
+const rotN=(nx,ny,nz,c,s)=>[nx*c-nz*s,ny,nx*s+nz*c];
+const FACES=[[[0,1,0],(x,y,z,s)=>[[x,y+s,z],[x+s,y+s,z],[x+s,y+s,z+s],[x,y+s,z+s]]],
+  [[1,0,0],(x,y,z,s)=>[[x+s,y,z],[x+s,y,z+s],[x+s,y+s,z+s],[x+s,y+s,z]]],
+  [[-1,0,0],(x,y,z,s)=>[[x,y,z],[x,y,z+s],[x,y+s,z+s],[x,y+s,z]]],
+  [[0,0,1],(x,y,z,s)=>[[x,y,z+s],[x+s,y,z+s],[x+s,y+s,z+s],[x,y+s,z+s]]],
+  [[0,0,-1],(x,y,z,s)=>[[x,y,z],[x+s,y,z],[x+s,y+s,z],[x,y+s,z]]]];
+function quad(R,P,q,rgba,id){const a=P(...q[0]),b=P(...q[1]),c=P(...q[2]),d=P(...q[3]);
+  R.tri(a[0],a[1],a[2],b[0],b[1],b[2],c[0],c[1],c[2],rgba,id);R.tri(a[0],a[1],a[2],c[0],c[1],c[2],d[0],d[1],d[2],rgba,id)}
+function addGround(R,cells,P){const col=pack(130,140,160,70);cells.forEach((r,i)=>r.forEach((v,j)=>{if(v){const x=i*4,z=j*4;quad(R,P,[[x,0,z],[x+4,0,z],[x+4,0,z+4],[x,0,z+4]],col,0x7fffffff)}}))}
+function addBlocks(R,blocks,ang,P){const c=Math.cos(ang),s=Math.sin(ang);
+  blocks.forEach((b,bi)=>{const [x,y,z,sz]=b;FACES.forEach(([n,corners],fi)=>{const [rx,ry,rz]=rotN(n[0],n[1],n[2],c,s);if(rx+ry+rz<=0)return;
+    const sh=Math.max(0,(rx*LIGHT[0]+ry*LIGHT[1]+rz*LIGHT[2])/LL),[r,g,bl]=hsl2rgb(210-y*1.2,55,30+sh*34);
+    quad(R,P,corners(x,y,z,sz),pack(r,g,bl),bi*8+fi+1)})})}
+function addMesh(R,m,ang,P,glass){const c=Math.cos(ang),s=Math.sin(ang),v=m.v,f=m.f,gl=pack(255,176,96);
+  for(let t=0;t<m.n;t++){const nx=m.N[t*3],ny=m.N[t*3+1],nz=m.N[t*3+2];
+    const rx=nx*c-nz*s,rz=nx*s+nz*c;if(rx+ny+rz<=0)continue;
+    let col=gl;if(!glass){const sh=Math.max(0,(rx*LIGHT[0]+ny*LIGHT[1]+rz*LIGHT[2])/LL);col=SHADE_MESH[Math.round(sh*64)]}
+    const i=f[t*3]*3,j=f[t*3+1]*3,k=f[t*3+2]*3,a=P(v[i],v[i+1],v[i+2]),b=P(v[j],v[j+1],v[j+2]),d=P(v[k],v[k+1],v[k+2]);
+    R.tri(a[0],a[1],a[2],b[0],b[1],b[2],d[0],d[1],d[2],col,1)}}
+function edges(R){const W=R.W,H=R.H,px=R.px,id=R.id;const out=px.slice();
+  for(let y=0;y<H-1;y++)for(let x=0;x<W-1;x++){const i=y*W+x;if(!px[i])continue;if(id[i]!==id[i+1]||id[i]!==id[i+W]){const p=px[i];out[i]=pack(((p&255)*0.55)|0,(((p>>8)&255)*0.55)|0,(((p>>16)&255)*0.55)|0)}}
+  R.px=out}
+function composite(R,G){const n=R.px.length;for(let i=0;i<n;i++){if(!G.id[i])continue;const p=R.px[i],a=0.30,o=[255,176,96];
+  if(!p){R.px[i]=pack(o[0],o[1],o[2],77)}else{const r=(p&255)*(1-a)+o[0]*a,g=((p>>8)&255)*(1-a)+o[1]*a,b=((p>>16)&255)*(1-a)+o[2]*a;R.px[i]=pack(r|0,g|0,b|0)}}}
+// kind: 'vox' | 'sm' | 'ov'; returns the Raster (px is RGBA, little-endian)
+function renderKind(kind,d,f,m,ang){const W=Math.max(1,Math.round(d._w*SS)),H=Math.max(1,Math.round(d._h*SS));   // whole pixels: grid columns have fractional CSS widths
+  if(!d._R||d._R.W!==W||d._R.H!==H){d._R=new Raster(W,H);d._G=new Raster(W,H)}
+  const R=d._R,P=projector(W,H,ang);R.clear();
+  if(kind==='vox'){addGround(R,f.cells,P);addBlocks(R,f.real,ang,P);edges(R)}
+  else if(kind==='sm'){addMesh(R,m,ang,P,false)}
+  else{addGround(R,f.cells,P);addBlocks(R,f.real,ang,P);const G=d._G;G.clear();addMesh(G,m,ang,P,true);composite(R,G)}
+  return R}
+
+function line(ctx,W,H,series,cols,xmax){
+  ctx.clearRect(0,0,W,H);const all=series.flat().map(p=>p[1]);if(!all.length)return;
+  const lo=Math.min(...all)-0.02,hi=Math.max(...all)+0.02,m=34;const X=x=>m+x/xmax*(W-m-8),Y=y=>H-20-(y-lo)/(hi-lo)*(H-34);
+  ctx.strokeStyle=css('--line');ctx.fillStyle=css('--mut');ctx.font='11px system-ui';
+  for(let i=0;i<=4;i++){const v=lo+(hi-lo)*i/4,y=Y(v);ctx.beginPath();ctx.moveTo(m,y);ctx.lineTo(W-8,y);ctx.stroke();ctx.fillText(v.toFixed(2),2,y+4)}
+  ctx.fillText('training progress',W/2-30,H-4);
+  series.forEach((s,i)=>{if(!s.length)return;ctx.strokeStyle=cols[i];ctx.lineWidth=2;ctx.beginPath();s.forEach((p,j)=>j?ctx.lineTo(X(p[0]),Y(p[1])):ctx.moveTo(X(p[0]),Y(p[1])));ctx.stroke()});
+}
+function bars(ctx,W,H,f){ctx.clearRect(0,0,W,H);if(!f)return;const n=f.agents.length,m=34,bw=(W-m-10)/n;ctx.font='11px system-ui';
+  const Y=v=>H-22-v*(H-40);ctx.strokeStyle=css('--line');ctx.fillStyle=css('--mut');
+  for(let i=0;i<=4;i++){const v=i/4;ctx.beginPath();ctx.moveTo(m,Y(v));ctx.lineTo(W-6,Y(v));ctx.stroke();ctx.fillText(v.toFixed(1),4,Y(v)+4)}
+  f.agents.forEach((a,i)=>{ctx.fillStyle=i===f.winner?css('--win'):css('--a');ctx.fillRect(m+i*bw+6,Y(a.iou),bw-12,H-22-Y(a.iou));ctx.fillStyle=css('--mut');ctx.fillText('A'+(i+1),m+i*bw+bw/2-6,H-6)});
+  ctx.setLineDash([5,4]);ctx.strokeStyle=css('--b');ctx.beginPath();ctx.moveTo(m,Y(f.box_iou));ctx.lineTo(W-6,Y(f.box_iou));ctx.stroke();ctx.setLineDash([]);}
+function size(c){const r=c.getBoundingClientRect(),d=devicePixelRatio||1;c.width=r.width*d;c.height=(+c.getAttribute('height'))*d;c.getContext('2d').setTransform(d,0,0,d,0,0);return [r.width,+c.getAttribute('height')]}
+function build(){const f=data.footprints[fi];const g=$('#grid'),ins=$('#inspect');g.innerHTML='';ins.innerHTML='';
+  const mk=(host,title,cls,h)=>{const d=document.createElement('div');d.className='card ag '+cls;d.innerHTML=`<div class="meta"><span>${title}</span><span class="sc"></span></div><canvas height="${h}"></canvas><div class="bar"><i></i></div>`;host.appendChild(d);return d};
+  const ids=[['voxel pieces (what the agents see)','vox'],['smooth surface (original geometry)','sm'],['pieces inside the surface (glass)','ov']];
+  const rot=ids.map(([t,k])=>{const d=mk(ins,t,'',250);d._kind=k;d.querySelector('.bar').remove();return d});
+  rot[0].querySelector('.sc').textContent=f.real.length+' pieces';rot[1].querySelector('.sc').textContent='not voxelised';rot[2].querySelector('.sc').textContent='orange = surface';
+  loadMesh(f.building);
+  const els=[];f.agents.forEach((a,i)=>{const d=mk(g,'Agent '+(i+1),i===f.winner?'win':'',190);d._b=a.blocks;d._a=a;d._i=i;els.push(d)});
+  lastYaw=null;g._els=els;ins._els=rot;[...els,...rot].forEach(d=>{d._c=d.querySelector('canvas');[d._w,d._h]=size(d._c)});lastDraw=0}
+function tabs(){const t=$('#tabs');t.innerHTML='<span class="sub" style="margin:0">footprint</span>';data.footprints.forEach((f,i)=>{const b=document.createElement('button');b.textContent='#'+f.building;b.className=i===fi?'on':'';b.onclick=()=>{fi=i;t0=performance.now();build();tabs()};t.appendChild(b)});
+  const r=document.createElement('button');r.textContent='replay';r.onclick=()=>t0=performance.now();t.appendChild(r);
+  const sp=document.createElement('button');sp.id='spin';sp.textContent=spin?'pause rotation':'rotate';sp.className=spin?'on':'';sp.onclick=()=>{spin=!spin;sp.textContent=spin?'pause rotation':'rotate';sp.className=spin?'on':''};t.appendChild(sp);
+  const sl=document.createElement('input');sl.type='range';sl.min=0;sl.max=360;sl.id='yaw';sl.value=Math.round((yaw*180/Math.PI%360+360)%360);sl.oninput=()=>{spin=false;yaw=sl.value*Math.PI/180;sp.textContent='rotate';sp.className='';lastDraw=0};t.appendChild(sl)}
+function blit(d,R){if(!d._off||d._off.width!==R.W||d._off.height!==R.H){d._off=document.createElement('canvas');d._off.width=R.W;d._off.height=R.H;d._img=new ImageData(new Uint8ClampedArray(R.px.buffer),R.W,R.H)}
+  else if(d._img.data.buffer!==R.px.buffer)d._img=new ImageData(new Uint8ClampedArray(R.px.buffer),R.W,R.H);
+  d._off.getContext('2d').putImageData(d._img,0,0);const ctx=d._c.getContext('2d');ctx.clearRect(0,0,d._w,d._h);ctx.imageSmoothingQuality='high';ctx.drawImage(d._off,0,0,d._w,d._h)}
+function frame(){requestAnimationFrame(frame);if(!data||!data.footprints)return;const f=data.footprints[fi],g=$('#grid'),ins=$('#inspect');if(!g._els)return;
+  const now=performance.now(),dt=(now-lastT)/1000;lastT=now;if(spin){yaw+=dt*0.6;const sl=$('#yaw');if(sl)sl.value=Math.round((yaw*180/Math.PI%360+360)%360)}
+  const el=(now-t0)/1000,rate=40;const maxN=Math.max(...f.agents.map(a=>a.blocks.length));
+  g._els.forEach(d=>{const n=d._b.length,upto=Math.min(n,Math.floor(el*rate*n/maxN));if(d._upto===upto&&d._round===lastRound&&d._fi===fi)return;d._upto=upto;d._round=lastRound;d._fi=fi;
+    iso(d._c.getContext('2d'),d._b,f.cells,d._w,d._h,upto);
+    d.querySelector('.sc').innerHTML=(upto>=n?(d._i===f.winner?'<span class="crown">winner </span>':'')+'IoU '+d._a.iou.toFixed(3):upto+'/'+n+' blocks');d.querySelector('.bar i').style.width=(upto>=n?d._a.iou*100:0)+'%'});
+  const m=meshes[f.building],ok=!!(m&&m!=='loading'),changed=!(lastYaw===yaw&&lastFi===fi&&lastMesh===ok);
+  if(spin?now-lastDraw<30:!changed)return;lastDraw=now;
+  ins._els.forEach(d=>{if(d._kind!=='vox'&&!ok)return;blit(d,renderKind(d._kind,d,f,m,yaw))});lastYaw=yaw;lastFi=fi;lastMesh=ok}
+let lastYaw=null,lastFi=-1,lastMesh=false;
+async function poll(){try{const r=await fetch('arena.json?'+Date.now());data=await r.json();
+  const [lw,lh]=size($('#loss'));line($('#loss').getContext('2d'),lw,lh,[data.ref_loss||[],data.loss||[]],[css('--b'),css('--a')],1);
+  if(data.footprints){const [sw,sh]=size($('#score'));bars($('#score').getContext('2d'),sw,sh,data.footprints[fi]);
+    if(data.rounds!==lastRound){lastRound=data.rounds;fi=Math.min(fi,data.footprints.length-1);t0=performance.now();build();tabs()}
+    $('#sub').textContent=`checkpoint round ${data.rounds}, ${(100*(data.step_fraction||0)).toFixed(0)}% of training, arena took ${Math.round(data.arena_seconds||0)}s, page updated ${new Date(data.updated*1000).toLocaleTimeString()}`}
+  else $('#sub').textContent='waiting for the first checkpoint...'}catch(e){$('#sub').textContent='no data yet'}}
+poll();setInterval(poll,5000);requestAnimationFrame(frame);
+</script></body></html>

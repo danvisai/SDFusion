@@ -1,0 +1,422 @@
+[
+ {
+  "case": 0,
+  "stratum": "swap_low",
+  "index": 185302,
+  "building": 1573,
+  "score": -7.53125
+ },
+ {
+  "case": 1,
+  "stratum": "swap_high",
+  "index": 52406,
+  "building": 434,
+  "score": 1.109375
+ },
+ {
+  "case": 2,
+  "stratum": "swap_high",
+  "index": 150229,
+  "building": 1266,
+  "score": 0.6328125
+ },
+ {
+  "case": 3,
+  "stratum": "swap_high",
+  "index": 253343,
+  "building": 2130,
+  "score": 0.9921875
+ },
+ {
+  "case": 4,
+  "stratum": "swap_high",
+  "index": 76144,
+  "building": 626,
+  "score": 1.6015625
+ },
+ {
+  "case": 5,
+  "stratum": "real",
+  "index": 232552,
+  "building": 1953,
+  "score": 0.0189208984375
+ },
+ {
+  "case": 6,
+  "stratum": "swap_low",
+  "index": 126058,
+  "building": 1050,
+  "score": -5.90625
+ },
+ {
+  "case": 7,
+  "stratum": "real",
+  "index": 43588,
+  "building": 362,
+  "score": 1.2578125
+ },
+ {
+  "case": 8,
+  "stratum": "swap_high",
+  "index": 181464,
+  "building": 1543,
+  "score": 1.359375
+ },
+ {
+  "case": 9,
+  "stratum": "swap_high",
+  "index": 229699,
+  "building": 1928,
+  "score": 1.2734375
+ },
+ {
+  "case": 10,
+  "stratum": "swap_high",
+  "index": 89654,
+  "building": 738,
+  "score": 0.6640625
+ },
+ {
+  "case": 11,
+  "stratum": "swap_low",
+  "index": 213513,
+  "building": 1797,
+  "score": -6.625
+ },
+ {
+  "case": 12,
+  "stratum": "swap_high",
+  "index": 226784,
+  "building": 1905,
+  "score": 1.171875
+ },
+ {
+  "case": 13,
+  "stratum": "swap_low",
+  "index": 116371,
+  "building": 964,
+  "score": -8.75
+ },
+ {
+  "case": 14,
+  "stratum": "real",
+  "index": 216869,
+  "building": 1824,
+  "score": 0.890625
+ },
+ {
+  "case": 15,
+  "stratum": "real",
+  "index": 150475,
+  "building": 1269,
+  "score": -1.453125
+ },
+ {
+  "case": 16,
+  "stratum": "real",
+  "index": 267017,
+  "building": 2248,
+  "score": 1.34375
+ },
+ {
+  "case": 17,
+  "stratum": "swap_low",
+  "index": 235172,
+  "building": 1974,
+  "score": -8.4375
+ },
+ {
+  "case": 18,
+  "stratum": "real",
+  "index": 254710,
+  "building": 2142,
+  "score": 1.15625
+ },
+ {
+  "case": 19,
+  "stratum": "swap_high",
+  "index": 36297,
+  "building": 302,
+  "score": 0.57421875
+ },
+ {
+  "case": 20,
+  "stratum": "swap_high",
+  "index": 208523,
+  "building": 1757,
+  "score": 2.140625
+ },
+ {
+  "case": 21,
+  "stratum": "real",
+  "index": 23625,
+  "building": 200,
+  "score": 2.25
+ },
+ {
+  "case": 22,
+  "stratum": "real",
+  "index": 154476,
+  "building": 1306,
+  "score": 24.125
+ },
+ {
+  "case": 23,
+  "stratum": "real",
+  "index": 269141,
+  "building": 2265,
+  "score": 0.8671875
+ },
+ {
+  "case": 24,
+  "stratum": "swap_high",
+  "index": 236384,
+  "building": 1984,
+  "score": 1.03125
+ },
+ {
+  "case": 25,
+  "stratum": "real",
+  "index": 78161,
+  "building": 643,
+  "score": 1.7734375
+ },
+ {
+  "case": 26,
+  "stratum": "swap_high",
+  "index": 70165,
+  "building": 577,
+  "score": 1.4453125
+ },
+ {
+  "case": 27,
+  "stratum": "real",
+  "index": 25465,
+  "building": 215,
+  "score": -0.5625
+ },
+ {
+  "case": 28,
+  "stratum": "real",
+  "index": 205246,
+  "building": 1732,
+  "score": 0.173828125
+ },
+ {
+  "case": 29,
+  "stratum": "real",
+  "index": 67788,
+  "building": 558,
+  "score": 0.337890625
+ },
+ {
+  "case": 30,
+  "stratum": "swap_high",
+  "index": 184189,
+  "building": 1565,
+  "score": 1.578125
+ },
+ {
+  "case": 31,
+  "stratum": "real",
+  "index": 51599,
+  "building": 428,
+  "score": 3.84375
+ },
+ {
+  "case": 32,
+  "stratum": "swap_low",
+  "index": 237880,
+  "building": 1996,
+  "score": -9.5
+ },
+ {
+  "case": 33,
+  "stratum": "swap_low",
+  "index": 123161,
+  "building": 1028,
+  "score": -5.84375
+ },
+ {
+  "case": 34,
+  "stratum": "swap_low",
+  "index": 57579,
+  "building": 476,
+  "score": -6.96875
+ },
+ {
+  "case": 35,
+  "stratum": "swap_high",
+  "index": 55648,
+  "building": 460,
+  "score": 0.73828125
+ },
+ {
+  "case": 36,
+  "stratum": "swap_high",
+  "index": 279405,
+  "building": 2352,
+  "score": 1.53125
+ },
+ {
+  "case": 37,
+  "stratum": "swap_low",
+  "index": 133501,
+  "building": 1109,
+  "score": -7.375
+ },
+ {
+  "case": 38,
+  "stratum": "swap_low",
+  "index": 120275,
+  "building": 1004,
+  "score": -8.1875
+ },
+ {
+  "case": 39,
+  "stratum": "real",
+  "index": 220736,
+  "building": 1854,
+  "score": 1.7109375
+ },
+ {
+  "case": 40,
+  "stratum": "real",
+  "index": 123728,
+  "building": 1032,
+  "score": 1.6015625
+ },
+ {
+  "case": 41,
+  "stratum": "swap_low",
+  "index": 129892,
+  "building": 1080,
+  "score": -6.375
+ },
+ {
+  "case": 42,
+  "stratum": "swap_high",
+  "index": 179822,
+  "building": 1530,
+  "score": 1.21875
+ },
+ {
+  "case": 43,
+  "stratum": "swap_low",
+  "index": 73914,
+  "building": 608,
+  "score": -7.59375
+ },
+ {
+  "case": 44,
+  "stratum": "real",
+  "index": 196101,
+  "building": 1659,
+  "score": 1.2421875
+ },
+ {
+  "case": 45,
+  "stratum": "real",
+  "index": 183063,
+  "building": 1556,
+  "score": 0.8984375
+ },
+ {
+  "case": 46,
+  "stratum": "swap_low",
+  "index": 268676,
+  "building": 2261,
+  "score": -7.125
+ },
+ {
+  "case": 47,
+  "stratum": "swap_low",
+  "index": 119961,
+  "building": 1002,
+  "score": -7.875
+ },
+ {
+  "case": 48,
+  "stratum": "swap_low",
+  "index": 124043,
+  "building": 1035,
+  "score": -7.125
+ },
+ {
+  "case": 49,
+  "stratum": "swap_low",
+  "index": 107165,
+  "building": 886,
+  "score": -8.875
+ },
+ {
+  "case": 50,
+  "stratum": "swap_high",
+  "index": 65273,
+  "building": 538,
+  "score": 0.9296875
+ },
+ {
+  "case": 51,
+  "stratum": "swap_low",
+  "index": 171946,
+  "building": 1468,
+  "score": -8.0
+ },
+ {
+  "case": 52,
+  "stratum": "real",
+  "index": 18546,
+  "building": 159,
+  "score": 1.359375
+ },
+ {
+  "case": 53,
+  "stratum": "swap_low",
+  "index": 203137,
+  "building": 1715,
+  "score": -7.875
+ },
+ {
+  "case": 54,
+  "stratum": "swap_low",
+  "index": 19594,
+  "building": 167,
+  "score": -6.71875
+ },
+ {
+  "case": 55,
+  "stratum": "swap_high",
+  "index": 143380,
+  "building": 1205,
+  "score": 0.62109375
+ },
+ {
+  "case": 56,
+  "stratum": "swap_high",
+  "index": 153022,
+  "building": 1292,
+  "score": 1.3984375
+ },
+ {
+  "case": 57,
+  "stratum": "swap_high",
+  "index": 83549,
+  "building": 687,
+  "score": 0.515625
+ },
+ {
+  "case": 58,
+  "stratum": "real",
+  "index": 266449,
+  "building": 2242,
+  "score": -0.83203125
+ },
+ {
+  "case": 59,
+  "stratum": "swap_low",
+  "index": 993,
+  "building": 7,
+  "score": -9.125
+ }
+]

@@ -1,0 +1,20 @@
+{
+ "real_eval_mean_err": 0.013972741551697254,
+ "calibration_mean_err": 0.014427324756979942,
+ "N1": {
+  "auc_real_vs_generated": 0.7011177738830467,
+  "generated_mean_err": 0.04313541576266289,
+  "n_generated": 5991
+ },
+ "N64": {
+  "auc_real_vs_generated": 0.8150745277777778,
+  "generated_mean_err": 0.08036694675683975,
+  "n_generated": 6000
+ },
+ "N512": {
+  "auc_real_vs_generated": 0.8253044052986029,
+  "generated_mean_err": 0.08222606033086777,
+  "n_generated": 5989
+ },
+ "gate_pass_N512_auc_ge_0.70": true
+}
