@@ -1,0 +1,219 @@
+%=====================================================================
+%  References for the MIG 2026 poster.
+%  Entries are drawn from the project's own verified survey:
+%    docs/research/SDFUSION_RELATED_WORK.md
+%    docs/wayfinding/solid-first-subtractive-modeling/NOVELTY_SURVEY.md
+%    docs/research/novelty-assessment-2026-08-28.md
+%  whose stated source policy is original papers, author project pages,
+%  official repositories, datasets or specifications.
+%=====================================================================
+
+% ---------- procedural / grammar-based modelling ----------
+@article{muller2006cga,
+  author  = {M{\"u}ller, Pascal and Wonka, Peter and Haegler, Simon and Ulmer, Andreas and Van Gool, Luc},
+  title   = {Procedural Modeling of Buildings},
+  journal = {ACM Transactions on Graphics},
+  volume  = {25}, number = {3}, pages = {614--623}, year = {2006},
+  doi     = {10.1145/1141911.1141931}
+}
+
+@article{hendrikx2013pcg,
+  author  = {Hendrikx, Mark and Meijer, Sebastiaan and Van Der Velden, Joeri and Iosup, Alexandru},
+  title   = {Procedural Content Generation for Games: A Survey},
+  journal = {ACM Transactions on Multimedia Computing, Communications, and Applications},
+  volume  = {9}, number = {1}, year = {2013},
+  doi     = {10.1145/2422956.2422957}
+}
+
+@book{shaker2016pcg,
+  author    = {Shaker, Noor and Togelius, Julian and Nelson, Mark J.},
+  title     = {Procedural Content Generation in Games},
+  publisher = {Springer}, year = {2016},
+  doi       = {10.1007/978-3-319-42716-4}
+}
+
+% ---------- learned building / city generation ----------
+@inproceedings{chang2021buildinggan,
+  author    = {Chang, Kai-Hung and Cheng, Chin-Yi and Luo, Jieliang and Murata, Shingo and Nourbakhsh, Mehdi and Tsuji, Yoshito},
+  title     = {{Building-GAN}: Graph-Conditioned Architectural Volumetric Design Generation},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2021}
+}
+
+@inproceedings{qian2021roofgan,
+  author    = {Qian, Yiming and Zhang, Hao and Furukawa, Yasutaka},
+  title     = {{Roof-GAN}: Learning to Generate Roof Geometry and Relations for Residential Houses},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2021}
+}
+
+@inproceedings{xie2024citydreamer,
+  author    = {Xie, Haozhe and Chen, Zhaoxi and Hong, Fangzhou and Liu, Ziwei},
+  title     = {{CityDreamer}: Compositional Generative Model of Unbounded 3D Cities},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2024}
+}
+
+@misc{buildingblock2025,
+  key          = {BuildingBlock},
+  title        = {{BuildingBlock}: A Hybrid Approach for Structured Building Generation},
+  year         = {2025},
+  howpublished = {arXiv:2505.04051},
+  note         = {SIGGRAPH 2025}
+}
+
+@misc{buildinggym2023,
+  key          = {Building-Gym},
+  title        = {Representation Learning for Sequential Volumetric Design Tasks},
+  year         = {2023},
+  howpublished = {arXiv:2309.02583}
+}
+
+@inproceedings{procgs2025,
+  key          = {Proc-GS},
+  title     = {{Proc-GS}: Procedural Building Generation for City Assembly with 3D Gaussians},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition Workshops (USM3D)},
+  year      = {2025}
+}
+
+% ---------- learned, executable shape programs ----------
+@inproceedings{sharma2018csgnet,
+  author    = {Sharma, Gopal and Goyal, Rishabh and Liu, Difan and Kalogerakis, Evangelos and Maji, Subhransu},
+  title     = {{CSGNet}: Neural Shape Parser for Constructive Solid Geometry},
+  booktitle = {Proceedings of the IEEE Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2018}
+}
+
+@article{jones2020shapeassembly,
+  author  = {Jones, R. Kenny and Barton, Theresa and Xu, Xianghao and Wang, Kai and Jiang, Ellen and Guerrero, Paul and Mitra, Niloy J. and Ritchie, Daniel},
+  title   = {{ShapeAssembly}: Learning to Generate Programs for 3D Shape Structure Synthesis},
+  journal = {ACM Transactions on Graphics},
+  volume  = {39}, number = {6}, year = {2020},
+  doi     = {10.1145/3414685.3417812}
+}
+
+@article{mo2019structurenet,
+  author  = {Mo, Kaichun and Guerrero, Paul and Yi, Li and Su, Hao and Wonka, Peter and Mitra, Niloy J. and Guibas, Leonidas J.},
+  title   = {{StructureNet}: Hierarchical Graph Networks for 3D Shape Generation},
+  journal = {ACM Transactions on Graphics},
+  volume  = {38}, number = {6}, year = {2019},
+  doi     = {10.1145/3355089.3356527}
+}
+
+@inproceedings{wu2021deepcad,
+  author    = {Wu, Rundi and Xiao, Chang and Zheng, Changxi},
+  title     = {{DeepCAD}: A Deep Generative Network for Computer-Aided Design Models},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2021}
+}
+
+@inproceedings{jones2022plad,
+  author    = {Jones, R. Kenny and Walke, Homer and Ritchie, Daniel},
+  title     = {{PLAD}: Learning to Infer Shape Programs with Pseudo-Labels and Approximate Distributions},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2022}
+}
+
+@inproceedings{huang2025arcpro,
+  author    = {Huang, Zhi and others},
+  title     = {{ArcPro}: Architectural Programs for Structured 3D Abstraction of Sparse Points},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2025}
+}
+
+% ---------- latent implicit 3D generation and editing ----------
+@inproceedings{cheng2023sdfusion,
+  author    = {Cheng, Yen-Chi and Lee, Hsin-Ying and Tulyakov, Sergey and Schwing, Alexander and Gui, Liang-Yan},
+  title     = {{SDFusion}: Multimodal 3D Shape Completion, Reconstruction, and Generation},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2023}
+}
+
+@inproceedings{meng2022sdedit,
+  author    = {Meng, Chenlin and He, Yutong and Song, Yang and Song, Jiaming and Wu, Jiajun and Zhu, Jun-Yan and Ermon, Stefano},
+  title     = {{SDEdit}: Guided Image Synthesis and Editing with Stochastic Differential Equations},
+  booktitle = {International Conference on Learning Representations (ICLR)},
+  year      = {2022}
+}
+
+@inproceedings{zhang2023shape2vecset,
+  author    = {Zhang, Biao and Tang, Jiapeng and Nie{\ss}ner, Matthias and Wonka, Peter},
+  title     = {{3DShape2VecSet}: A 3D Shape Representation for Neural Fields and Generative Diffusion Models},
+  booktitle = {ACM SIGGRAPH 2023 Conference Proceedings},
+  year      = {2023}
+}
+
+@article{zhang2024clay,
+  author  = {Zhang, Longwen and others},
+  title   = {{CLAY}: A Controllable Large-Scale Generative Model for Creating High-Quality 3D Assets},
+  journal = {ACM Transactions on Graphics},
+  volume  = {43}, number = {4}, year = {2024}
+}
+
+@misc{chen2024dora,
+  author       = {Chen, Rui and others},
+  title        = {{Dora}: Sampling and Benchmarking for 3D Shape Variational Auto-Encoders},
+  year         = {2024},
+  howpublished = {arXiv:2412.17808},
+  note         = {CVPR 2025}
+}
+
+% ---------- data and standards ----------
+@inproceedings{selvaraju2021buildingnet,
+  author    = {Selvaraju, Pratheba and Nabail, Mohamed and Loizou, Marios and Maslioukova, Maria and Averkiou, Melinos and Andreou, Andreas and Chaudhuri, Siddhartha and Kalogerakis, Evangelos},
+  title     = {{BuildingNet}: Learning to Label 3D Buildings},
+  booktitle = {Proceedings of the IEEE/CVF International Conference on Computer Vision (ICCV)},
+  year      = {2021}
+}
+
+@article{peters20223dbag,
+  author  = {Peters, Ravi and Dukai, Bal{\'a}zs and Vitalis, Stelios and van Liempt, Jordi and Stoter, Jantien},
+  title   = {Automated 3D Reconstruction of Existing Buildings from {LiDAR} and {2D} Footprints: The {3D BAG} Dataset},
+  journal = {Photogrammetric Engineering \& Remote Sensing},
+  volume  = {88}, number = {3}, year = {2022}
+}
+
+% ---------- evaluation methodology ----------
+@inproceedings{chong2020unbiasedfid,
+  author    = {Chong, Min Jin and Forsyth, David},
+  title     = {Effectively Unbiased {FID} and Inception Score and Where to Find Them},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2020}
+}
+
+@inproceedings{parmar2022cleanfid,
+  author    = {Parmar, Gaurav and Zhang, Richard and Zhu, Jun-Yan},
+  title     = {On Aliased Resizing and Surprising Subtleties in {GAN} Evaluation},
+  booktitle = {Proceedings of the IEEE/CVF Conference on Computer Vision and Pattern Recognition (CVPR)},
+  year      = {2022}
+}
+
+% ---------- application context ----------
+@article{caetano2020computational,
+  author  = {Caetano, In{\^e}s and Santos, Luis and Leit{\~a}o, Ant{\'o}nio},
+  title   = {Computational Design in Architecture: Defining Parametric, Generative, and Algorithmic Design},
+  journal = {Frontiers of Architectural Research},
+  volume  = {9}, number = {2}, pages = {287--300}, year = {2020},
+  doi     = {10.1016/j.foar.2019.12.008}
+}
+
+@article{ketzler2020digitaltwins,
+  author  = {Ketzler, Barbara and Naserentin, Vasilis and Latino, Fabio and Zangelidis, Christopher and Thuvander, Liane and Logg, Anders},
+  title   = {Digital Twins for Cities: A State of the Art Review},
+  journal = {Built Environment},
+  volume  = {46}, number = {4}, pages = {547--573}, year = {2020}
+}
+
+@mastersthesis{simhadri2025generativetowns,
+  author  = {Simhadri, Danvi},
+  title   = {Generative Towns},
+  school  = {Purdue University, Department of Computer Graphics Technology},
+  year    = {2025}, month = {December}
+}
+
+@misc{geotexbuild2025,
+  author       = {Wang, Ruizhe and Yang, Junyan and Wang, Qiao},
+  title        = {{GeoTexBuild}: {3D} Building Model Generation from Map Footprints},
+  howpublished = {arXiv preprint arXiv:2504.08419},
+  year         = {2025}
+}

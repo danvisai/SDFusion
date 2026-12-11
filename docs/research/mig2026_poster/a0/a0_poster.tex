@@ -1,0 +1,291 @@
+%=====================================================================
+%  MIG 2026 -- A0 POSTER BOARD
+%  Companion to the 2-page submission (../mig2026_poster.tex).
+%
+%  The 2-page abstract is deliberately narrow: one representation, one
+%  result table. This board is the other surface -- it has room for the
+%  whole system, so the detail, editing and appearance pipelines appear
+%  here rather than there.
+%
+%  Size: A0 portrait, 841 x 1189 mm. Build: bash build_a0.sh
+%=====================================================================
+\documentclass[25pt, a0paper, portrait, margin=0mm, innermargin=18mm,
+               blockverticalspace=10mm, colspace=16mm, subcolspace=8mm]{tikzposter}
+
+\usepackage{array}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage[scaled]{helvet}
+\renewcommand{\familydefault}{\sfdefault}
+
+\definecolor{ink}{HTML}{16202B}
+\definecolor{accent}{HTML}{1A4F9C}
+\definecolor{ours}{HTML}{1A4F9C}
+\definecolor{good}{HTML}{1A7F37}
+\definecolor{paper}{HTML}{FFFFFF}
+\definecolor{panel}{HTML}{F2F5F9}
+
+\usetheme{Default}
+\usecolorstyle[colorPalette={accent}{ink}{panel}]{Germany}
+\colorlet{titlebgcolor}{accent}
+\colorlet{titlefgcolor}{paper}
+\colorlet{blocktitlebgcolor}{paper}
+\colorlet{blocktitlefgcolor}{accent}
+\colorlet{blockbodybgcolor}{paper}
+\colorlet{blockbodyfgcolor}{ink}
+\colorlet{backgroundcolor}{paper}
+\colorlet{framecolor}{paper}
+
+\settitle{%
+  \centering
+  \vspace*{14mm}
+  {\color{paper}\Huge\bfseries Generative Towns\par}
+  \vspace{6mm}
+  {\color{paper}\LARGE Editable 3D Building Massing from Footprints via Typed Carving Programs\par}
+  \vspace{9mm}
+  {\color{paper}\Large Danvi Simhadri\quad\textperiodcentered\quad
+   Purdue University, Department of Computer Graphics Technology\par}
+  \vspace{8mm}
+}
+
+% row of n evenly spaced labels, sized to match an n-column image grid below it
+\newcommand{\gridlabels}[2]{%
+  \setlength{\tabcolsep}{0pt}%
+  \begin{tabular}{*{#1}{>{\centering\arraybackslash}p{\dimexpr\linewidth/#1\relax}}}#2\end{tabular}%
+}
+\newcommand{\key}[1]{{\color{accent}\bfseries #1}}
+\newcommand{\num}[1]{{\bfseries #1}}
+
+\tikzposterlatexaffectionproofoff
+\begin{document}
+\maketitle[titletotopverticalspace=8mm]
+
+\begin{columns}
+
+%=====================================================================
+\column{0.315}
+%=====================================================================
+\block{The problem}{
+Every unique building in a game level, a crowd simulation or a city digital twin is still modelled
+by hand. The 2D footprint, by contrast, is nearly free -- OpenStreetMap, a parcel file, or a sketch.
+\vspace{4mm}
+
+But generating a \emph{mesh} solves only half of it. A designer needs to act on the result -- raise
+this wing, cut that courtyard -- and a frozen mesh can only be discarded and regenerated.
+\vspace{4mm}
+
+\key{So the thing we generate is a program, not a mesh.}
+}
+
+\block{The representation}{
+Massing as a height field over the exact metric footprint, written as a short typed program:
+\vspace{3mm}
+
+{\large
+\key{Layer}\ \ extrude a region straight up\\[2mm]
+\key{Ramp}\ \ extrude along a sloped plane\\[2mm]
+\key{CutRoof}\ \ a roof cut across the envelope
+}
+\vspace{4mm}
+
+A deterministic compiler turns the program into a watertight solid. No network emits the final
+surface, so footprint adherence and watertightness are \emph{structural}, and every operation stays
+individually addressable for editing and re-rolling.
+\vspace{5mm}
+
+\begin{center}
+\begin{minipage}{0.82\linewidth}
+\gridlabels{4}{\small footprint & GT height & recovered & residual}\\[1mm]
+\includegraphics[width=\linewidth]{figures/fig_heightmap.png}
+\end{minipage}
+\end{center}
+\vspace{2mm}
+{\small The recovered operation string is printed under each row.}
+}
+
+\block{Recovery: is it expressive enough?}{
+A constrained beam search fits a program to a real building's height field. This is a compiler-style
+search, not a learned model -- it bounds what the vocabulary can express.
+\vspace{4mm}
+
+\begin{center}
+\includegraphics[width=0.88\linewidth]{figures/fig_program.png}
+\end{center}
+\vspace{3mm}
+
+On 411 held-out real buildings that genuinely require carving:
+\vspace{2mm}
+
+{\large
+3D IoU \num{0.9826} at \num{4} operations\\[2mm]
+3D IoU \num{0.9981} at \num{16} operations\\[2mm]
+improves on the envelope for \num{411/411}
+}
+\vspace{4mm}
+
+{\small Real LoD2 massing here is almost exactly a 2.5-D height field -- an expressiveness result,
+not evidence a network can predict the program.}
+}
+
+
+\block{How we got here, and what is next}{
+\key{Phase A} The footprint as a true 3D volume, not a 2D image: mean Chamfer $\sim$3$\times$ lower.
+\vspace{1mm}
+
+\key{Phase B} Projecting a crude blockout beats sampling from noise (footprint IoU
+0.30 $\rightarrow$ 0.61); the same operator applied to a sculpt \emph{is} the edit.
+\vspace{1mm}
+
+\key{Phase C} Dense-grid and latent-set routes hit one ceiling despite 19$\times$ different
+parameter counts: the output space was the limit.
+\vspace{1mm}
+
+\key{Next} Wire generated programs through the service, then measure edit locality.
+}
+
+%=====================================================================
+\column{0.325}
+%=====================================================================
+\block{Generation: footprint $\rightarrow$ program}{
+The learned half. No building to fit to -- only the footprint.
+\vspace{4mm}
+
+\begin{center}
+\includegraphics[width=0.95\linewidth]{figures/fig_ladder.png}\\[2mm]
+{\small real building \quad\textbar\quad footprint extrusion \quad\textbar\quad 1-NN retrieval
+(34{,}909) \quad\textbar\quad \textbf{ours}}
+\end{center}
+\vspace{5mm}
+
+\begin{center}
+{\small\setlength{\tabcolsep}{7pt}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \texttt{missing} & \texttt{extra} & degen. & 3D IoU & $>$env. \\
+\midrule
+\multicolumn{6}{@{}l}{\itshape no model}\\
+footprint extrusion       & 0.0000 & 0.2308 & 0.0000 & 0.8125 & --- \\
+corpus mean roof          & 0.0135 & 0.1369 & 0.0000 & 0.8640 & 100\% \\
+1-NN retrieval            & 0.0257 & 0.1031 & 0.1582 & 0.8355 & 100\% \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\itshape generated from the footprint alone}\\
+\textcolor{ours}{\textbf{ours: height-field program}} & 0.0385 & \num{0.0603} & \num{0.0268} & \num{0.8948} & 100\% \\
+\textcolor{ours}{\textbf{\ \ + fused through the fitter}} & --- & 0.0807 & \num{0.0049} & --- & --- \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\itshape recovery -- bounds the representation}\\
+program recovery, $K{=}4$ & 0.0000 & 0.0177 & 0.0000 & 0.9826 & 100\% \\
+program recovery, $K{=}16$& 0.0000 & 0.0019 & 0.0000 & 0.9981 & 100\% \\
+codec ceiling             & 0.0007 & 0.0015 & 0.0049 & 0.9977 & --- \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\vspace{4mm}
+
+{\small All arms on the same 411 carve-needing held-out buildings. \texttt{missing} is ground truth
+cut away, \texttt{extra} is surplus left uncarved, \emph{degen.} is the fraction eaten rather than
+carved -- lower is better for all three. The 303 already-flat held-out buildings are reported
+separately: every height-field arm returns the extrusion exactly there, without being taught that
+case.}
+\vspace{4mm}
+
+\key{The generator clears the retrieval bar on three axes at once} -- under two thirds of
+retrieval's surplus, degeneration on 2.7\% of buildings against 15.8\%, and a higher 3D IoU.
+}
+
+\block{Editing: one operation space}{
+The same representation serves generation and user editing. A rough gesture is \emph{interpreted}
+into the operation space rather than baked into the mesh, so unrelated parts are untouched and any
+decision stays re-rollable.
+\vspace{4mm}
+
+\begin{center}
+\includegraphics[width=0.95\linewidth]{figures/sculpt.png}
+\end{center}
+\vspace{2mm}
+{\small Reversible edit operations: details-only snap, localized snap, interpret-and-snap, global
+re-mold, detail preview, sketch relief, relief stack.}
+\vspace{5mm}
+
+\begin{center}
+\begin{minipage}{0.85\linewidth}
+\gridlabels{2}{\small crude dropped shape & interpreted element}\\[1mm]
+\includegraphics[width=\linewidth]{figures/facade_a.png}\\[0.5mm]
+{\small flat horizontal $\rightarrow$ \textbf{balcony}}\\[3mm]
+\includegraphics[width=\linewidth]{figures/facade_b.png}\\[0.5mm]
+{\small thin plane $\rightarrow$ \textbf{window}}
+\end{minipage}
+\end{center}
+\vspace{2mm}
+{\small \textbf{Make-it-architecture.} The same typing idea at facade scale: a crude shape (orange)
+becomes a named element on the facade grid (red) -- balcony, window, door, bay or pilaster -- not an
+arbitrary blob.}
+}
+
+
+
+
+
+
+\block{Data, and how arms are scored}{
+Real cadastral geometry -- 3D BAG and CityGML LoD2 -- in a shared 64$^3$ SDF / footprint / height
+schema: a frozen \num{35,776}-building corpus, roof-family stratified into a leakage-safe
+\num{26,064 / 2,592 / 7,120} split fixed before training.
+\vspace{3mm}
+
+Volume error is \emph{two} numbers and never one, and every arm reports its overlap with the input
+extrusion -- so a near-no-op cannot claim the footprint's fidelity as credit.
+}
+%=====================================================================
+\column{0.36}
+%=====================================================================
+\block{Detail: composed, not synthesized}{
+Massing is generated; detail is \emph{composed} from real architectural elements retrieved from a
+labelled corpus, then realized procedurally.
+\vspace{4mm}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/elements.png}
+\end{center}
+\vspace{2mm}
+{\small Twelve of the 475 retrieved \emph{dome} instances, each carrying the class of the real
+building it came from.}
+\vspace{5mm}
+
+\begin{center}
+\includegraphics[width=\linewidth]{figures/bake.png}\\[1mm]
+{\small seven baked views, then the UV atlas}
+\end{center}
+\vspace{2mm}
+{\small A coherently added element survives a texture bake with the CSG preserved.}
+\vspace{4mm}
+
+{\small\itshape Honest note: detail is the least settled part of this system -- a pre-registered
+comparison against a monolithic detail generator lost on detail realism.}
+}
+
+\block{End to end}{
+\begin{center}
+\gridlabels{4}{\small 1 plain massing & 2 prior-projected & 3 snap a tower edit & 4 composed detail}\\[1mm]
+\includegraphics[width=0.97\linewidth]{figures/pipe_a.png}\\[4mm]
+\gridlabels{4}{\small 5 texture bake & 6 town building & 7 town sculpt & 8 learned re-cohere}\\[1mm]
+\includegraphics[width=0.97\linewidth]{figures/pipe_b.png}
+\end{center}
+\vspace{2mm}
+{\small Every stage consumes and emits the recipe, never a frozen mesh. Twelve seconds end to end.}
+}
+
+\block{Town scale}{
+\begin{center}
+\includegraphics[width=0.93\linewidth]{figures/town_iso.png}\\[5mm]
+\includegraphics[width=0.93\linewidth]{figures/town_hero.png}\\[5mm]
+\includegraphics[width=0.93\linewidth]{figures/fig_site.png}
+\end{center}
+\vspace{2mm}
+{\small One OpenStreetMap tile becomes 62 generated buildings with no manual modelling, then
+placed with deterministic site context and lit for presentation.}
+}
+
+
+\end{columns}
+\end{document}

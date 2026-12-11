@@ -1,0 +1,256 @@
+%=====================================================================
+%  MIG 2026 POSTER SUBMISSION
+%  Motion, Interaction and Games 2026, Charleston SC, Dec 11-13 2026
+%  Deadline 17 Oct 2026, 23:59 AoE.  EasyChair: conf=mig2026
+%
+%  CFP constraints this file is built to satisfy:
+%    * <= 2 pages EXCLUDING references   (body ends p.2, refs follow)
+%    * SIGGRAPH formatting guidelines (sigconf)   (acmart, sigconf)
+%    * single-blind: author names + affiliations IN the PDF
+%    * PDF only
+%    * non-archival: not in MIG proceedings or the ACM DL  -> `nonacm`
+%
+%  `nonacm` suppresses the ACM copyright/reference block. Correct for a
+%  non-archival poster, and it buys ~1/4 page. To revert, remove the option.
+%
+%  Build:  pdflatex -> bibtex -> pdflatex -> pdflatex
+%---------------------------------------------------------------------
+%  IMAGE SPOTS  (see NOTES.md for what each should ideally become)
+%   IN THE 2-PAGE SUBMISSION:
+%    [IMG 1] figures/fig_teaser.png     teaser: OSM tile -> 62-building town
+%    [IMG 2] figures/fig_c1_sdedit.png  the one claim that held (C1 ladder)
+%    [IMG 3] figures/fig_baseline.png   the headline: extrusion beats the model
+%   RESERVE, FOR THE A0 POSTER (too costly for 2 pages):
+%    [IMG 4] figures/fig_program.png    program recovery, 3D IoU 0.9970
+%    [IMG 5] figures/fig_a2_pair.png    what the failure looks like
+%=====================================================================
+\documentclass[sigconf, nonacm, 9pt]{acmart}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.0}
+\captionsetup{skip=2pt}
+\settopmatter{printfolios=false, printacmref=false}
+
+% float packing: this submission is float-heavy against a 2-page limit
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+\definecolor{okgreen}{HTML}{1A7F37}
+\definecolor{badred}{HTML}{B3261E}
+\definecolor{midamber}{HTML}{8A5A00}
+\newcommand{\vheld}{\textcolor{okgreen}{\textsc{held}}}
+\newcommand{\vfail}{\textcolor{badred}{\textsc{failed}}}
+\newcommand{\vkill}{\textcolor{badred}{\textsc{killed}}}
+\newcommand{\vnotmet}{\textcolor{badred}{\textsc{not met}}}
+\newcommand{\vguard}{\textcolor{badred}{\textsc{guard brk}}}
+\newcommand{\vpart}{\textcolor{midamber}{\textsc{partial}}}
+\newcommand{\vbase}{\textsc{baseline}}
+\newcommand{\vship}{\textcolor{okgreen}{\textsc{served}}}
+
+\begin{document}
+
+\title{The Extrusion Beats the Model}
+\subtitle{A Negative-Results Ledger for Footprint-Conditioned 3D Building
+Generation, and the Pivot to Editable Carving Programs}
+
+\author{Danvi Simhadri}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}
+  \state{Indiana}
+  \country{USA}
+}
+\email{danvisai03@gmail.com}
+
+%---------------------------------------------------------------------
+\begin{abstract}
+Footprint-conditioned 3D building generation is an obviously useful primitive for games, simulation
+and digital twins: the 2D footprint is nearly free, and every building on top of it is still
+modelled by hand. We report what happened when we built it three times, across three shape
+representations and corpora spanning 2{,}000 to 1.56M buildings, under pre-registered
+pass/guard/kill gates. On held-out buildings whose shape differs from a box, extruding the footprint
+straight up -- zero parameters, no training -- scores 3D IoU \textbf{0.8125}; the 49M-parameter
+latent-set diffusion model we serve scores \textbf{0.7736}, collapses to near-empty on 12.4\% of
+them, and improves on the extrusion on 1.2\%. A 947M-parameter dense-grid model with a different
+codec and objective lands in the same place. We give the complete ledger of every workflow the
+project ran, and the four measurement habits that made the failures visible at all -- chiefly
+reporting a shape's overlap \emph{with its own input} beside its quality score. One claim survived:
+SDEdit-style transform of a rough blockout beats sampling from noise (footprint IoU 0.30 $\to$
+0.61). We close on the representation we moved to: a typed, editable
+\texttt{Layer}/\texttt{Ramp}/\texttt{CutRoof} carving program, which \emph{recovers} real buildings
+at 3D IoU 0.9970 but which no learned head has yet \emph{predicted} to bar.
+\end{abstract}
+
+\begin{CCSXML}
+<ccs2012>
+<concept><concept_id>10010147.10010371.10010382</concept_id>
+<concept_desc>Computing methodologies~Shape modeling</concept_desc>
+<concept_significance>500</concept_significance></concept>
+</ccs2012>
+\end{CCSXML}
+\ccsdesc[500]{Computing methodologies~Shape modeling}
+
+\keywords{procedural content generation, 3D building generation, diffusion models,
+shape programs, negative results, evaluation methodology}
+
+\maketitle
+
+%---------------------------------------------------------------------
+%  Declared FIRST so the page-wide ledger is placed at the top of p.2
+%  rather than being deferred behind the column figures.
+%---------------------------------------------------------------------
+\begin{table*}[t]
+\centering
+\scriptsize
+\caption{Every workflow this project ran, with its pre-registered verdict and the number that
+decided it. \vheld{} passed its bar; \vship{} served; \vpart{} passed on a weaker population than
+asked; \vbase{} reference arm; red verdicts failed a bar fixed before the run. Phase C reference
+values: blockout 3D IoU 0.8125 / \texttt{extra} 0.2308, 1-NN collapse 0.1582. Populations differ by
+phase, are named per row, and are not interchangeable.}
+\label{tab:ledger}
+\begin{tabularx}{\textwidth}{@{}p{0.235\textwidth} l X@{}}
+\toprule
+\textbf{Workflow (what was tried)} & \textbf{Verdict} & \textbf{Measured outcome} \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{\textbf{Phase A} -- latent SDF diffusion, BuildingNet scale ($\sim$2k buildings, 64$^3$). Does a learned prior beat 2D conditioning at all?}}\\
+\addlinespace[1pt]
+ControlNet-only (2D footprint) vs \textbf{Volume Stacking} (footprint as a 3D volume) & \vheld & Chamfer 0.3313 $\to$ \textbf{0.1068} mean, 0.3275 $\to$ \textbf{0.0442} median: $\sim$3$\times$ lower, footprint IoU up, Hausdorff a wash (11.73 vs 12.41) \\
++ CLIP cross-attention style branch & \vpart & CLIP similarity 0.876 vs 0.880: no measurable style gain either way \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{\textbf{Phase B} -- real cadastral corpora (3D BAG, CityGML LoD2), leakage-safe frozen splits. Two pre-registered claims.}}\\
+\addlinespace[1pt]
+\textbf{C1: SDEdit transform of a blockout} vs sampling from pure noise & \vheld & footprint IoU 0.30 $\to$ \textbf{0.61} median ($n{=}27$); massing IoU \textbf{0.472} vs the monolith's 0.390 at $n{=}277$, clear of the registered 0.05 tolerance \\
+$k$-NN retrieval + residual-correction UNet & \vpart & footprint reaches $\sim$0.999 IoU while detailed-shape IoU stays $\sim$0.2: transform recovers massing, not detail \\
+\textbf{C2: element retrieval + CSG composition} & \vfail & won massing IoU, lost detail FID 143.7 vs 116.2; the joint gate needed both. Retrieval itself cost only $\sim$0.009 IoU \\
+Monolithic detail diffusion, v1 $\to$ v3 & \vfail & $\sim$25\% of outputs collapsed to one byte-identical near-empty shape whenever low-pass conditioning went empty, as in 21.3\% of its training pairs \\
+Five detail generators (REPA, adaLN, L1-GAN, Layer-A, synthetic pairs) & \vfail & all blurry, none could carve windows; motivated fixing the detail scale $s^*$ a priori \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{\textbf{Phase C(i)} -- the representation search, on the pinned 411 carve-needing held-out buildings unless noted.}}\\
+\addlinespace[1pt]
+Dense-grid 64$^3$ solid massing, 947M params & \vship & shipped, then out-baselined: 3D IoU 0.601 vs the blockout's 0.840 on aligned pairs; collapses on 16.3\% \\
+Four sharpening arms (SDF refiner, latent corrector, $x_0$-sharp, residual) & \vfail & all four plateau at roughness $\approx$0.0047 against a GT floor of 0.0041; $x_0$-sharp gave 0.00547 vs 0.00552, plus footprint erosion \\
+Vecset codec: frozen round-trip gate, and training one from scratch & \vfail & 2.4$\times$ rougher than GT, confirmed by sampler ablation ($n{=}9$) and a second codec ($n{=}24$, worse); from scratch unreachable at this corpus scale \\
+\textbf{A2 latent-set denoiser}, 49.4M: first run, then an aligned-pair retrain on 34{,}909 pairs & \vfail & run 1 was off-distribution on blockout latents; the pair fix gave coherent masses but \textbf{3D IoU 0.611 against a registered 0.840}, degrading its own input in a razor-thin band ($s{=}0.5$ works, 0.35 and 0.65 collapse). \textbf{Sixth negative; thread stopped} \\
+Token-order repair, then a 4-arm retrain to 240k steps & \vnotmet & 24 checkpoints scored. The repair verifiably worked (99.7\% $\to$ 13.7\% of a random pairing) and bought nothing: collapse \textbf{46.36\%} vs the control's 8.96\%, not met even transiently \\
+Region-free retrain on the 1.56M-row corpus & \vguard & scored once on 900 rows. Both \textsc{kill} clauses passed (900/900, 6 buckets, 0 failures); all others failed: collapse \textbf{0.8178} vs guard 0.1582, fp-IoU 0.7658 vs 0.90, \texttt{missing} 0.8655 \\
+\addlinespace[2pt]
+\multicolumn{3}{@{}l}{\textit{\textbf{Phase C(ii)} -- the typed program route: \texttt{Layer}, \texttt{Ramp}, \texttt{CutRoof}. A real building is 2.0 ops at 0.50 planar.}}\\
+\addlinespace[1pt]
+\textbf{Beam-search program recovery}, $K{=}4$ & \vheld & \textbf{3D IoU 0.9970}, replay exact: expressive enough. Not learned, closer to a compiler search \\
+\textbf{Footprint $\to$ height map}, CE + median & \vship & broke the near-identity failure, and is what is served: \texttt{extra} 0.0603, \texttt{vs\_input} 0.8432, collapse 0.0268. Accepted as a blockout, not as roof form \\
+Six program-head arms (planes, curriculum, overcarve, type imbalance, temperature, combined) & \vnotmet & no cell of the sweep passes the program bar. The typed-slot head labelled 46\% of its slots \texttt{Ramp} and drew them at a median \textbf{0.00-voxel rise} \\
+Direct few-vertex region fitter & \vkill & its naive floor control reduced spikes at a substantial over-carving cost \\
+Two probes: wireframe-guided \texttt{Ramp} candidates, lossless vertex budget & \vpart & wireframes helped 7 of 2{,}282 paired buildings and need ground truth; 98.5\% of a program's cost is polygons, and a budget can pass while 90\% of buildings grow a fin \\
+\textbf{Generator fused through the recovery fitter} & \vheld & best program arm: collapse \textbf{0.0268 $\to$ 0.0049}, \texttt{extra} 0.0603 $\to$ 0.0807, planar 0.20 $\to$ 0.00. Shippable, not wired in \\
+Guided-edit completion proxy (461 pairs) & \vfail & validity preserved, \textbf{locality failed}: 31.7\% operation-level, 41.9\% occupancy-level \\
+Multi-footprint coordination (55 footprints) & \vpart & 330/330 validity checks passed, but against \emph{placeholder} massing \\
+Dense-grid generator into the live demo & \vkill & do not integrate: town scale flatters it, building scale shows a spike forest traced to the base recipe. The service serves meshes, discarding the program \\
+\bottomrule
+\end{tabularx}
+\end{table*}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Every unique building in a game level, a crowd simulation or a city digital twin is still modelled
+by hand. The 2D footprint, by contrast, is nearly free: it falls out of OpenStreetMap, a cadastral
+parcel file, or thirty seconds of sketching. Footprint-conditioned 3D building generation is
+therefore among the most directly useful primitives procedural content generation could
+offer~\cite{hendrikx2013pcg, shaker2016pcg}, and the obvious way to build it is the way everything
+else in generative graphics is built now: condition a latent diffusion
+model~\cite{cheng2023sdfusion} on the footprint, and sample.
+
+\begin{figure}[b]
+  \centering
+  \includegraphics[width=0.80\columnwidth]{figures/fig_teaser.png}\\[2pt]
+  \includegraphics[width=0.80\columnwidth]{figures/fig_baseline.png}
+  % [IMG 1] teaser  +  [IMG 3] the headline chart
+  \caption{\textbf{Top:} an OSM tile becomes 62 generated buildings, no human modelling. \textbf{Bottom:} per building, the served generator scores \emph{below} a zero-parameter extrusion.}
+  \label{fig:baseline}
+\end{figure}
+
+We did that three times. Over three phases we trained generators on three shape representations -- a 64$^3$ dense latent SDF grid, a 2{,}048-token latent vector
+set~\cite{zhang2023shape2vecset, chen2024dora}, and a typed carving
+program~\cite{wu2021deepcad, jones2022plad} -- on corpora from BuildingNet's $\sim$2{,}000 labelled
+buildings~\cite{selvaraju2021buildingnet} to a 1.56M-row cadastral ledger, with a frozen
+35{,}776-building corpus from 3D BAG~\cite{peters20223dbag} and CityGML LoD2. Every arm was graded on a fixed
+held-out population against a bar fixed before it ran, including a \textsc{kill} clause, so a
+disappointing result could not later be renarrated as partial success. Table~\ref{tab:ledger} is
+the complete ledger.
+
+The short version is the title. On held-out buildings whose shape actually differs from a box (the
+\emph{carve-needing} subset, 411 of 714), extruding the footprint straight up scores 3D IoU 0.8125
+with no parameters and no training. The 49M-parameter latent-set model we serve scores 0.7736,
+collapses to near-empty on 12.4\% of them, and beats the extrusion on 1.2\%
+(Fig.~\ref{fig:baseline}). On aligned pairs a 947M-parameter dense-grid model scores 0.601 and the
+latent-set model 0.611 against the same extrusion's 0.840: two architectures 19$\times$ apart in
+parameters converging on one number while a zero-parameter extrusion beats both. The representation
+was never the bottleneck.
+
+That failure is invisible in the scores usually published. One of our own models scored 3D IoU 0.857
+while being 99.9\% identical to the input it was handed, having returned the extrusion it was given
+and inherited its perfect footprint fidelity as credit.
+
+%=====================================================================
+\section{Progress and best outcomes}
+%=====================================================================
+Four results survived their bar. \textbf{Transform beats generation for massing}: partially noising
+a crude footprint blockout and denoising it through the prior, rather than sampling from pure noise,
+roughly doubled median footprint IoU (0.30 $\to$ 0.61 at $n{=}27$; massing IoU 0.472 vs 0.390 at
+$n{=}277$), the 3D analogue of SDEdit's 2D result~\cite{meng2022sdedit}; because the same operator
+applied to a user's rough sculpt \emph{is} the editing operation, editability becomes a property of
+the generator, not a wrapper. \textbf{A volumetric footprint prior beat a 2D one} by
+$\sim$3$\times$ in Chamfer distance. \textbf{Buildings are well
+approximated by a short typed program}: a constrained beam search recovers a real building's height
+field to 3D IoU 0.9970 within four \texttt{Layer}/\texttt{Ramp}/\texttt{CutRoof} operations, which
+establishes that the representation is expressive, not that a model can predict it.
+\textbf{Fusing the generator through that fitter is the best generative arm so far}, cutting
+collapse 5.5$\times$ (0.0268 $\to$ 0.0049): learned models decide, a deterministic compiler realises.
+
+%=====================================================================
+\section{What did not work}
+%=====================================================================
+Six classes, and the pattern across them is the finding. Four independent \textbf{sharpening} levers
+all plateaued at decoded roughness $\approx$0.0047 against a ground-truth floor of 0.0041.
+\textbf{Swapping the representation}, premised on the dense grid being the limit, produced six
+successive negatives ending at 3D IoU 0.611 against a registered 0.840 with one usable noise
+strength of three: what a wrong premise looks like, not what "nearly there" looks like.
+\textbf{Repairing the conditioning signal} found, fixed and verified a real token-ordering
+corruption and bought nothing, collapse rising to 46.36\% against the control's 8.96\%.
+\textbf{Scaling the corpus} to 1.56M rows passed both kill clauses and broke the collapse guard at
+0.8178 against 0.1582: the capability exists, the quality does not. \textbf{Generating detail}
+failed in five models, the monolith's $\sim$25\% byte-identical collapse tracing to degenerate
+conditioning present in 21.3\% of its own training pairs. \textbf{Predicting and editing a program} failed in six heads, most
+instructively by labelling 46\% of their slots \texttt{Ramp} and drawing them at a median rise of
+0.00 voxels, while a guided-edit proxy preserved validity but failed locality at 31.7\%
+operation-level, the property an editable representation exists to provide.
+
+%=====================================================================
+\section{Four habits that made the failures visible}
+%=====================================================================
+\textbf{Publish the no-op}: report overlap with the input beside the quality score, and add a
+zero-parameter baseline to every table, without which our 0.857 model reads as the project's best
+result. \textbf{Pre-register the kill clause}: the compositional arm won the metric its authors
+cared about and still failed. \textbf{Read metrics in pairs}: a blockout over-filling by 22\% and a
+generator that ate 22\% of the building land on the same IoU and want opposite responses.
+\textbf{A new split is not new unseen data}: 6{,}837 of our 7{,}120 freshly frozen test rows were
+already in an earlier training split. The scorecard that would settle editable generation end to end
+is specified, unblocked and unrun; nearest in spirit is program prediction with a deterministic
+interpreter~\cite{huang2025arcpro, chang2021buildinggan}. The portable result: the baseline you did
+not run may already be winning, and a generator that quietly returns its own input will score well
+until you measure that it did.
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

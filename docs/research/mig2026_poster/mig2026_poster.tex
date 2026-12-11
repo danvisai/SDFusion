@@ -1,0 +1,273 @@
+%=====================================================================
+%  MIG 2026 POSTER SUBMISSION
+%  Motion, Interaction and Games 2026, Charleston SC, Dec 11-13 2026
+%  Deadline 17 Oct 2026, 23:59 AoE.  EasyChair: conf=mig2026
+%
+%  CFP constraints this file is built to satisfy:
+%    * <= 2 pages EXCLUDING references   (body ends p.2, refs follow)
+%    * SIGGRAPH formatting guidelines (sigconf)   (acmart, sigconf)
+%    * single-blind: author names + affiliations IN the PDF
+%    * PDF only
+%    * non-archival -> `nonacm` drops the ACM copyright block (~1/4 page)
+%
+%  Build:  bash build.sh     (pdflatex -> bibtex -> pdflatex -> pdflatex)
+%---------------------------------------------------------------------
+%  IMAGE SPOTS
+%    [IMG 1] figures/fig_ladder.png     voxel arms: real | extrusion | 1-NN | ours
+%    [IMG 2] figures/fig_heightmap.png  height-field program recovery + op strings
+%    [IMG 3] figures/fig_teaser.png     OSM tile -> 62-building town
+%    [IMG 4] figures/fig_site.png       realized site, deterministic context
+%  RESERVE (A0 poster): fig_c1_sdedit.png, fig_program.png, fig_a2_pair.png
+%=====================================================================
+\documentclass[sigconf, nonacm, 9pt]{acmart}
+
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{stfloats}
+
+\setlength{\tabcolsep}{3pt}
+\renewcommand{\arraystretch}{1.05}
+\captionsetup{skip=2.5pt}
+\settopmatter{printfolios=false, printacmref=false}
+
+\renewcommand{\topfraction}{0.95}
+\renewcommand{\bottomfraction}{0.7}
+\renewcommand{\textfraction}{0.05}
+\renewcommand{\floatpagefraction}{0.7}
+\setcounter{topnumber}{2}
+\setcounter{bottomnumber}{2}
+\setcounter{totalnumber}{4}
+
+\definecolor{ours}{HTML}{1A4F9C}
+\newcommand{\best}[1]{\textbf{#1}}
+
+\begin{document}
+
+\title{Generative Towns}
+\subtitle{Editable 3D Building Massing from Footprints via Typed Carving Programs}
+
+\author{Danvi Simhadri}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}
+  \state{Indiana}
+  \country{USA}
+}
+\email{dsimhadr@purdue.edu}
+
+\author{Jeffery Kesselman}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}
+  \state{Indiana}
+  \country{USA}
+}
+
+\author{Dr. Nandhini Giri}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}
+  \state{Indiana}
+  \country{USA}
+}
+
+%---------------------------------------------------------------------
+\begin{abstract}
+\emph{Background.} 3D building models are essential assets for games, simulation and digital twins,
+yet most are still modelled by hand although the 2D footprint is almost free. Generative methods
+automate this, but the resulting mesh is frozen: it cannot be edited without regenerating the building.
+\emph{Objective.} We ask whether a building can be generated from its footprint and height as something a user
+can still edit. \emph{Methods.} (1) \emph{Data:} real buildings, 411 of them held out for testing.
+(2) \emph{Representation:} a building is a short list of editable steps (layer, slope, roof cut).
+(3) \emph{Realization:} fixed rules, not a neural network, turn the list into a watertight solid.
+(4) \emph{Scoring:} volume missed, volume left over and failures, against plain extrusion and retrieval of
+34{,}909 real buildings.
+\emph{Results.} Few steps suffice: the list matches the real building at 3D IoU (overlap, 1 is perfect)
+\textbf{0.9826} with four steps and \textbf{0.9981} with sixteen, so editability costs little accuracy.
+From the footprint alone, the generator leaves less surplus than retrieval (\textbf{0.0603} vs 0.1031), overlaps more
+(\textbf{0.8948} vs 0.8355) and fails on 2.7\% of buildings vs 15.8\%.
+\emph{Conclusion.} Editable programs can be generated from footprints better than retrieval,
+and the pipeline turns an OpenStreetMap tile into 62 buildings with no manual modelling.
+\end{abstract}
+
+\keywords{procedural content generation, 3D building generation, shape programs,
+editable geometry, diffusion models, digital twins}
+
+\maketitle
+
+
+%---------------------------------------------------------------------
+\begin{figure*}[t]
+\centering
+\setlength{\tabcolsep}{0pt}
+\begin{tabular}{*{4}{>{\centering\arraybackslash}p{0.2121\textwidth}}}
+\footnotesize real building & \footnotesize footprint extrusion &
+\footnotesize 1-NN retrieval (34{,}909) & \footnotesize \textbf{ours: height-field program} \\
+\end{tabular}
+\includegraphics[width=0.85\textwidth]{figures/fig_ladder.png}
+% [IMG 1]
+\caption{A held-out building that needs carving, through each arm. The extrusion cannot express a
+roof and retrieval supplies a different building's. On the 303 already-flat buildings every
+height-field arm returns the extrusion exactly.}
+\label{fig:ladder}
+\end{figure*}
+
+%=====================================================================
+\section{Introduction}
+%=====================================================================
+Every unique building in a game level, a crowd simulation or a city digital twin is
+still modelled by hand, while its 2D footprint, the outline of the building seen from above, is nearly
+free: OpenStreetMap, the open volunteer-built world map, already outlines millions of buildings. Footprint-conditioned
+3D generation, which produces a building that fits a given footprint, is therefore a useful primitive for procedural
+content, architectural massing~\cite{caetano2020computational} and digital
+twins~\cite{ketzler2020digitaltwins}. But a generated mesh solves half the problem: a designer needs
+to raise this wing or cut that courtyard, and a frozen mesh can only be regenerated, losing every
+unrelated part of the building.
+
+We want a generator whose output stays editable, so the generated object is a
+\emph{program}, not a mesh: an ordered, typed sequence of \texttt{Layer} (extrude a region),
+\texttt{Ramp} (extrude along a sloped plane) and \texttt{CutRoof} operations over a height field on the
+footprint, compiled deterministically into a watertight solid. The program is what the model predicts,
+what a user edits and what is stored. We ask whether a short program can express real
+buildings, whether a model can predict one from footprint and height better than retrieving a similar
+real building, and whether this scales to a town.
+
+Section~2 reviews related systems, Section~3 the method, Section~4 the results, and Section~5 limits and next steps.
+
+%=====================================================================
+\section{Related work}
+%=====================================================================
+\textbf{Procedural and learned city systems.} Shape grammars give unlimited variation from an authored
+rule set~\cite{muller2006cga}, and learned city-scale systems plan a layout and realize it with assets
+or procedures~\cite{xie2024citydreamer}. Each building is authored by hand or emitted finished, so one part cannot be changed.
+
+\textbf{Programs as the output.} Predicting an executable program keeps the result
+editable~\cite{jones2020shapeassembly, wu2021deepcad}. ArcPro brings this to
+architecture~\cite{huang2025arcpro} and Building-GAN generates massing from program
+graphs~\cite{chang2021buildinggan}, but neither holds the output to an immutable metric footprint, and
+neither puts additions and voids in one operation space.
+
+\textbf{Latent implicit shape models.} SDFusion and 3DShape2VecSet reach high geometric
+quality~\cite{cheng2023sdfusion, zhang2023shape2vecset} but emit a frozen field.
+
+\textbf{Gap and purpose.} Footprint-based generators still ask for more than the footprint: GeoTexBuild
+also takes a free-hand height sketch, a style prompt and a roof type~\cite{geotexbuild2025}, and image-based
+reconstruction needs aerial or multi-view imagery. To our knowledge, no prior system generates an
+editable 3D building from only a footprint polygon and a height, with no images, views, sketch or
+text. We take the program route under an immutable metric
+footprint, with additions and voids in one operation space, so one representation serves both
+generation and editing.
+
+%=====================================================================
+\section{Method}
+%=====================================================================
+Four parts, each handing a defined output to the next.
+
+\textbf{Data: real buildings to learn from and be judged against.} We use real LoD2 geometry from
+3D BAG~\cite{peters20223dbag} (Netherlands, 11{,}776 buildings) and CityGML tiles from NRW (Germany,
+12{,}000) and PLATEAU (Japan, 12{,}000), in a shared 64$^3$ signed-distance / footprint / height
+schema, an order of magnitude past the usual labelled corpus~\cite{selvaraju2021buildingnet}. The outcome is a frozen 35{,}776-building corpus with a pinned 714-building held-out set that training never reads; 34{,}909 others train the model and feed retrieval.
+
+\textbf{Representation: a building as a short program.} The objective is a description compact enough
+to predict and structured enough to edit: a height field (building height above each footprint cell)
+written as a short typed program. Two things are measured separately. \emph{Recovery} fits a program to a real building by constrained beam search, a
+compiler-style search, not a learned model, so its outcome bounds what the
+vocabulary can express. \emph{Generation} predicts a program from footprint and height; it is the
+learned half, and its outcome is what a user receives.
+
+\textbf{Realization: from program to solid.} The objective is guaranteed footprint adherence and watertightness. The program is compiled deterministically, so no network emits the surface, and the
+outcome is a watertight solid whose operations stay individually addressable.
+
+\textbf{Scoring: telling a good building from a bad one.} One overlap number hides a trench versus an unfinished look, so volume error is two numbers: \texttt{missing} (ground truth cut away) and \texttt{extra} (surplus left uncarved). We add
+\emph{degeneration}, the share of buildings eaten rather than carved (\texttt{missing} $\ge$ 0.15),
+and overlap with the input, so returning it earns no credit.
+
+%=====================================================================
+\section{Results}
+%=====================================================================
+The project ran in three phases, each prompted by the last. We report each, then the final results.
+
+\subsection{Phases and iterations}
+\textbf{Phase A: does a model trained on real buildings help?}~\cite{simhadri2025generativetowns} A diffusion model
+trained on real buildings learns what buildings generally look like (a \emph{learned prior}, not a copy of one).
+Giving it the footprint as a 3D volume, not a 2D image, cut mean Chamfer distance roughly 3$\times$ (0.3313 $\to$ 0.1068).
+
+\textbf{Phase B: how should the prior be used?} Generating from pure noise fails at our data scale, so we
+add partial noise to a crude blockout and let the prior denoise it toward a realistic building. Median footprint IoU roughly doubled (0.30 $\to$ 0.61) and held at 277 buildings
+(massing IoU 0.472 against 0.390). This is the 3D analogue of SDEdit~\cite{meng2022sdedit}, and the
+\emph{same} operator applied to a user's sculpt is the edit. It recovered massing, not part-by-part editability.
+
+\textbf{Phase C: is the output space the limit?} Dense-grid and latent-set routes hit one accuracy
+ceiling despite a 19$\times$ parameter gap, pointing at the output space, so we moved the output
+from a dense volume to the typed program.
+
+\subsection{Phase C: program generation}
+Table~\ref{tab:results} scores every arm on the same 411 held-out buildings that require carving; the
+303 flat ones are excluded, since a no-op majority flatters any aggregate.
+Recovery reaches \textbf{3D IoU 0.9826} on a four-operation budget and \textbf{0.9981} on sixteen, and improves on the footprint envelope for all 411 buildings
+(Fig.~\ref{fig:heightmap}). The learned generator clears the retrieval bar on three axes at once: under
+\emph{two thirds} of retrieval's surplus (\texttt{extra} 0.0603 against 0.1031), degeneration on 2.7\%
+of buildings against 15.8\%, and a higher 3D IoU (0.8948 against 0.8355). Fusing the prediction back through the fitter trades a little surplus for 5.5$\times$ less degeneration (0.0268 $\to$ 0.0049). Qualitatively
+(Fig.~\ref{fig:ladder}) it recovers pitched form, and at town scale (Fig.~\ref{fig:site}) an
+OpenStreetMap tile becomes 62 buildings with no manual modelling.
+
+
+\begin{table}[b]
+\centering\footnotesize
+\caption{All arms on the 411 carve-needing held-out buildings; lower is better for
+\texttt{missing}, \texttt{extra} and \emph{degen.} Recovery sees the target; generation sees only footprint and height.}
+\label{tab:results}
+\begin{tabular}{@{}lccccc@{}}
+\toprule
+& \texttt{missing} & \texttt{extra} & degen. & 3D IoU & \,$>$env. \\
+\midrule
+\multicolumn{6}{@{}l}{\textit{no model}}\\
+footprint extrusion        & 0.0000 & 0.2308 & 0.0000 & 0.8125 & --- \\
+corpus mean roof           & 0.0135 & 0.1369 & 0.0000 & 0.8640 & 100\% \\
+1-NN retrieval (34{,}909)  & 0.0257 & 0.1031 & 0.1582 & 0.8355 & 100\% \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{generated from footprint and height}}\\
+\textcolor{ours}{\textbf{ours: height-field program}} & 0.0385 & \best{0.0603} & \best{0.0268} & \best{0.8948} & 100\% \\
+\textcolor{ours}{\textbf{\,\,+ fused through the fitter}} & --- & 0.0807 & \best{0.0049} & --- & --- \\
+\addlinespace[2pt]
+\multicolumn{6}{@{}l}{\textit{recovery -- fits the target, bounds the representation}}\\
+program recovery, $K{=}4$  & 0.0000 & 0.0177 & 0.0000 & 0.9826 & 100\% \\
+program recovery, $K{=}16$ & 0.0000 & 0.0019 & 0.0000 & 0.9981 & 100\% \\
+codec ceiling              & 0.0007 & 0.0015 & 0.0049 & 0.9977 & --- \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=0.40\columnwidth]{figures/fig_heightmap.png}
+  % [IMG 2]
+  \caption{Program recovery: footprint, true and replayed height fields, residual, operations.}
+  \label{fig:heightmap}
+\end{figure}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[height=48pt]{figures/fig_teaser.png}\hfill
+  \includegraphics[height=48pt]{figures/fig_site.png}
+  % [IMG 3] + [IMG 4]
+  \caption{Town scale. \textbf{Left:} OpenStreetMap footprints become 62 generated buildings.
+  \textbf{Right:} compiled solids in context.}
+  \label{fig:site}
+\end{figure}
+
+%=====================================================================
+\section{Discussion and future work}
+%=====================================================================
+The results have two limits. The live service returns meshes and
+discards the program, so editability so far holds for recovered programs, not generated ones;
+closing that gap comes first, then edit locality: whether changing one operation leaves the rest of
+the building alone. The quality shown is that of a massing blockout. A 1.5-million-building extension
+(BuildingWorld) is ingested, but retrains on it have not passed our gates, so no result here uses it.\label{bodyend}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+
+\end{document}

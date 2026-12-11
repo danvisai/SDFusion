@@ -483,7 +483,7 @@ from scipy import ndimage
 REPO = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(REPO))
 
-from utils.frozen_corpus import open_real_corpus  # noqa: E402
+from utils.frozen_corpus import FROZEN_SPLIT_N_TOTAL, open_real_corpus  # noqa: E402
 from scripts.foundations.corpus_ledger import LEDGER_PATH, read_ledger  # noqa: E402
 from scripts.foundations.eval_massing_arms import (              # noqa: E402
     COLLAPSE_MISSING, RES, fp_iou, footprint_split, volume_split, vs_input,
@@ -498,11 +498,33 @@ from scripts.foundations.recover_massing_programs import (       # noqa: E402
     CARVE_NEEDED, H5, K_OPS, SHIP714, SLOT_TYPES, FitBias, fit_program_beam, height_field,
     occupancy, plane_surface, program_to_slots, render_iso,
 )
-from scripts.foundations.source_provenance import region_mapping_sha256  # noqa: E402
+from scripts.foundations.source_provenance import (  # noqa: E402
+    BUILDINGWORLD_CITY_BUCKET, region_mapping_sha256,
+)
 
 WORK = REPO / "outputs/height_map_generator"
 CACHE = WORK / "height_fields.npz"
+CACHE_ALL = WORK / "height_fields_all.npz"
 PROGRAM_CACHE = WORK / "program_labels.npz"
+CORPUS_SCOPES = ("legacy", "all")
+
+
+def scope_mask_for(rows: np.ndarray, corpus_scope: str) -> np.ndarray:
+    """Which ledger rows `corpus_scope` selects (#183 arm 1).
+
+    `"legacy"` is every row the historical, pre-BuildingWorld corpus had (`row <
+    FROZEN_SPLIT_N_TOTAL`) -- every existing checkpoint's training population, `heightmap_ce.pt`
+    included. `"all"` is every ledger row, BuildingWorld included; nothing downstream of this
+    function currently supplies BuildingWorld rows a valid `region` id (#171's style-bucket
+    scheme is not wired in yet), so `"all"` is not usable by this arm today, but the selector
+    itself does not need to know that.
+    """
+    rows = np.asarray(rows)
+    if corpus_scope not in CORPUS_SCOPES:
+        raise ValueError(f"#183: corpus_scope must be one of {CORPUS_SCOPES}, got {corpus_scope!r}")
+    if corpus_scope == "legacy":
+        return rows < FROZEN_SPLIT_N_TOTAL
+    return np.ones(len(rows), bool)
 
 # One class per voxel of carve depth. Measured over all 35,623 corpus rows: the deepest carve is
 # 59 voxels of a 60-voxel extent, and no column is ever cut below 1, so depth lies in [0, 63] and 64
@@ -659,6 +681,10 @@ PLANE_DECODE = ("median", "q0.25", "argmax")
 PLANE_FLOOR_EPS = 1e-4
 
 N_REGIONS = 3          # source corpora: 0 NL / 1 DE / 2 JP, the `region` column of the latent cache
+# #183 arms 2-3: ids 3-8, #171's BuildingWorld style buckets (source_provenance.
+# BUILDINGWORLD_CITY_BUCKET) -- derived, not hardcoded, so the two tables cannot silently drift
+# apart. Only meaningful under corpus_scope="all"; every legacy call site keeps using N_REGIONS.
+N_REGIONS_ALL = max(BUILDINGWORLD_CITY_BUCKET.values()) + 1
 # #173: the two footprint-shape statistics #164 measured a real error correlation for (jagged
 # outlines predict worse `extra`/`missing`/`vol_iou`; `aspect_ratio` and `vertex_count` did not and
 # are not offered here). Fixed canonical order -- CLI/checkpoint order never matters, only membership
@@ -677,7 +703,8 @@ def validate_shape_channels(names) -> tuple[str, ...]:
     return tuple(s for s in SHAPE_CHANNEL_STATS if s in requested)
 
 
-def conditioning_channel_names(shape_channels: tuple[str, ...] = ()) -> tuple[str, ...]:
+def conditioning_channel_names(shape_channels: tuple[str, ...] = (),
+                               n_regions: int = N_REGIONS) -> tuple[str, ...]:
     """Full ordered channel-name tuple for a shape-channel selection (#173).
 
     The base footprint/extent/height/edt/region set is #127's original design and never reorders.
@@ -685,10 +712,15 @@ def conditioning_channel_names(shape_channels: tuple[str, ...] = ()) -> tuple[st
     selection reproduces the pre-#173 channel set exactly and every historical checkpoint's channel
     meaning is unaffected. Pinned by `test_the_channel_count_matches_the_model_input` so the model's
     input width and this tuple cannot drift apart.
+
+    `n_regions` (#183 arms 2-3): defaults to the legacy 3-region scheme, so every existing caller
+    (including every call with no cache/checkpoint in scope, like `town_generate_service.py`'s
+    serving path) is byte-for-byte unaffected. Pass `N_REGIONS_ALL` only for a corpus_scope="all"
+    run's own model/channel construction.
     """
     shape_channels = validate_shape_channels(shape_channels)
     return ("footprint", "extent_voxels", "log_height_m", "distance_to_footprint_edge",
-            *(f"region_{r}" for r in range(N_REGIONS)), *shape_channels)
+            *(f"region_{r}" for r in range(n_regions)), *shape_channels)
 
 
 # footprint mask, conditioned extent, log height in metres, distance-to-edge, region one-hot.
@@ -696,16 +728,16 @@ CONDITIONING_CHANNELS = conditioning_channel_names()
 COND_CHANNELS = len(CONDITIONING_CHANNELS)
 
 
-def validate_region_ids(regions: np.ndarray) -> np.ndarray:
+def validate_region_ids(regions: np.ndarray, n_regions: int = N_REGIONS) -> np.ndarray:
     """Return int64 region ids after rejecting values the one-hot cannot represent (#163)."""
     values = np.asarray(regions)
     if values.ndim != 1 or values.dtype.kind not in "iu":
         raise ValueError(f"#163: region must be a one-dimensional integer column, got "
                          f"shape={values.shape} dtype={values.dtype}")
     values = values.astype(np.int64, copy=False)
-    bad = values[(values < 0) | (values >= N_REGIONS)]
+    bad = values[(values < 0) | (values >= n_regions)]
     if len(bad):
-        raise ValueError(f"#163: region ids must be in [0, {N_REGIONS}); found "
+        raise ValueError(f"#163: region ids must be in [0, {n_regions}); found "
                          f"{np.unique(bad).tolist()}")
     return values
 
@@ -722,7 +754,8 @@ def cache_corpus_identity(cache: dict) -> str:
     return hashlib.sha256(canonical.tobytes()).hexdigest()
 
 
-def cache_provenance(cache: dict, shape_channels: tuple[str, ...] = ()) -> dict:
+def cache_provenance(cache: dict, shape_channels: tuple[str, ...] = (),
+                     drop_region: bool = False) -> dict:
     """The checkpoint compatibility contract derived from its training cache (#163, #173).
 
     Returns exactly #163's original four keys -- `shape_channels` itself is NOT one of them, on
@@ -732,14 +765,27 @@ def cache_provenance(cache: dict, shape_channels: tuple[str, ...] = ()) -> dict:
     warning it is supposed to get. `shape_channels` still travels with a checkpoint -- `train`
     writes it directly onto the saved dict, the same way it already writes `k_hyp`/`plane_head` --
     just not through this contract.
+
+    `n_regions` (#183 arms 2-3) comes from the CACHE itself (`build_cache` stamps it from
+    `corpus_scope`), defaulting to the legacy 3-region scheme for any cache built before this key
+    existed -- so a pre-#183 cache dict validates exactly as before.
+
+    `drop_region` (#183 arm 3): the RETURNED `n_regions`/`conditioning_channels` describe the
+    model's actual input width, which may be narrower than the cache's own real region-scheme
+    size -- arm 3 shares arm 2's exact cache (real, valid per-row region ids) but the model never
+    sees them. The cache's raw `region` column is still validated for sanity against its OWN real
+    scheme regardless of this flag: dropping the channel from the model is not license to skip
+    validating the underlying data is well-formed.
     """
-    validate_region_ids(cache["region"])
+    real_n_regions = int(cache.get("n_regions", N_REGIONS))
+    validate_region_ids(cache["region"], n_regions=real_n_regions)
     if len(cache["region"]) != len(cache["row"]):
         raise ValueError("#163: cache region and row columns have different lengths")
     shape_channels = validate_shape_channels(shape_channels)
+    n_regions = 0 if drop_region else real_n_regions
     return dict(
-        n_regions=N_REGIONS,
-        conditioning_channels=list(conditioning_channel_names(shape_channels)),
+        n_regions=n_regions,
+        conditioning_channels=list(conditioning_channel_names(shape_channels, n_regions=n_regions)),
         corpus_identity_sha256=cache_corpus_identity(cache),
         region_mapping_sha256=region_mapping_sha256(),
     )
@@ -780,11 +826,34 @@ def validate_checkpoint_provenance(checkpoint: dict, cache: dict | None = None) 
                       "for this checkpoint load (region_mapping_sha256 and channel count still "
                       "are)", RuntimeWarning, stacklevel=2)
     shape_channels = validate_shape_channels(checkpoint.get("shape_channels", ()))
-    expected = cache_provenance(cache, shape_channels) if cache is not None else {
-        "n_regions": N_REGIONS,
-        "conditioning_channels": list(conditioning_channel_names(shape_channels)),
-        "region_mapping_sha256": region_mapping_sha256(),
-    }
+    if cache is not None:
+        # #183: trust the checkpoint's OWN claimed n_regions, bounded to either 0 (a deliberate
+        # arm-3 drop-region checkpoint) or exactly this cache's real region-scheme size -- never
+        # re-derive n_regions purely from the cache, which would reject every legitimate
+        # drop-region checkpoint as a "mismatch" (it genuinely trained with fewer region channels
+        # than its own training cache's raw scheme, sharing that cache with arm 2). The bound
+        # still rules out a checkpoint claiming some unrelated third n_regions value.
+        base = cache_provenance(cache, shape_channels)
+        cache_n_regions = int(cache.get("n_regions", N_REGIONS))
+        claimed_n_regions = checkpoint.get("n_regions", cache_n_regions)
+        if claimed_n_regions not in (0, cache_n_regions):
+            raise ValueError(f"#183: checkpoint n_regions={claimed_n_regions!r} is neither 0 "
+                             f"(drop-region) nor this cache's own scheme size {cache_n_regions}")
+        expected = dict(base, n_regions=claimed_n_regions,
+                        conditioning_channels=list(conditioning_channel_names(
+                            shape_channels, n_regions=claimed_n_regions)))
+    else:
+        # #183: no cache to derive n_regions from, so trust the CHECKPOINT's own claim -- this is
+        # still a real check (does today's code reproduce what a checkpoint claiming this many
+        # regions and this shape_channels selection would look like?), just not a re-derivation
+        # from scratch. A legacy checkpoint with no claim at all defaults to N_REGIONS, unchanged.
+        claimed_n_regions = checkpoint.get("n_regions", N_REGIONS)
+        expected = {
+            "n_regions": claimed_n_regions,
+            "conditioning_channels": list(conditioning_channel_names(
+                shape_channels, n_regions=claimed_n_regions)),
+            "region_mapping_sha256": region_mapping_sha256(),
+        }
     for key, value in expected.items():
         if checkpoint[key] != value:
             raise ValueError(f"#163: checkpoint {key} mismatch: expected {value!r}, "
@@ -1003,7 +1072,8 @@ def envelope_depth(fp: np.ndarray) -> np.ndarray:
 # ==================================================================================================
 
 def condition_channels(fp: np.ndarray, extent: int, height_m: float, region: int,
-                       shape_channels: tuple[str, ...] = ()) -> np.ndarray:
+                       shape_channels: tuple[str, ...] = (),
+                       n_regions: int = N_REGIONS) -> np.ndarray:
     """[C, Z, X] network input built from #127's conditioning ONLY.
 
     The signature is the leakage guard: there is no argument through which the target height field
@@ -1024,16 +1094,22 @@ def condition_channels(fp: np.ndarray, extent: int, height_m: float, region: int
     the one actually shown to the network. `perimeter_sq_over_area` and `solidity` are the two #164
     found a real error correlation for; both are D4-invariant (area, hull area and a polygon's own
     perimeter do not depend on the grid's orientation).
+
+    `n_regions=0` (#183 arm 3, the drop-region control) means "no region channel at all" --
+    `region` is neither validated nor read, and the loop below appends zero `region_r` planes.
+    This is deliberately NOT the same as some region value being invalid; it means the whole
+    conditioning axis is absent, testing whether it ever mattered.
     """
     shape_channels = validate_shape_channels(shape_channels)
-    region = int(validate_region_ids(np.asarray([region]))[0])
+    if n_regions:
+        region = int(validate_region_ids(np.asarray([region]), n_regions=n_regions)[0])
     m = np.asarray(fp, bool)
     edt = ndimage.distance_transform_edt(m).astype(np.float32) / 8.0
     ch = [m.astype(np.float32),
           np.full(m.shape, float(extent) / RES, np.float32),
           np.full(m.shape, float(np.log1p(max(height_m, 0.0))) / 4.0, np.float32),
           np.clip(edt, 0.0, 4.0)]
-    for r in range(N_REGIONS):
+    for r in range(n_regions):
         ch.append(np.full(m.shape, 1.0 if region == r else 0.0, np.float32))
     if shape_channels:
         # A degenerate mask (empty, or too few pixels for a hull) is never observed on real
@@ -1104,23 +1180,68 @@ def mean_roof_height(profile: np.ndarray, fp: np.ndarray, extent: int) -> np.nda
     return apply_depth(fp, extent, np.rint(np.asarray(profile, np.float32) * int(extent)))
 
 
-def retrieve_nn(query_fps: np.ndarray, bank_fps: np.ndarray, chunk: int = 512) -> np.ndarray:
+def retrieve_nn(query_fps: np.ndarray, bank_fps: np.ndarray, chunk: int = 512,
+                bank_chunk: int | None = None, device: str | None = None) -> np.ndarray:
     """Index into `bank_fps` of the footprint-IoU-nearest bank row, for each query.
 
     Hyper-parameter free on purpose. The footprint is the shape half of the conditioning, and the
     height half is supplied exactly by `transplant_height`'s rescale, so a distance that mixed the
     two would need a weight -- and a *baseline* with a tuned weight is not a baseline. The bank is
     built from training rows only, so a held-out building can never retrieve itself.
+
+    `bank_chunk` bounds memory by scanning the bank in blocks instead of holding the full
+    query-chunk x bank IoU matrix at once. The result is identical to the unchunked call, including
+    tie-breaking: the first (lowest-index) bank row wins, exactly as a single `np.argmax` would.
+
+    `device` (e.g. "cuda") moves the intersection matmul -- the one part that dominates cost at
+    BuildingWorld's bank size -- onto that device. The CPU-side float32 cast of the full bank
+    (the expensive step at ~1.5M rows) is skipped entirely when a device is given: the compact
+    bool bank is transferred once and cast on-device instead. Every chunk's IoU is brought back
+    to CPU before the numpy tie-break argmax below, so the result is bit-identical to the
+    CPU-only path regardless of device, and CPU-only callers (no torch import triggered) are
+    unaffected.
     """
-    q = np.asarray(query_fps, bool).reshape(len(query_fps), -1).astype(np.float32)
-    b = np.asarray(bank_fps, bool).reshape(len(bank_fps), -1).astype(np.float32)
-    qa, ba = q.sum(1), b.sum(1)
-    out = np.zeros(len(q), np.int64)
-    for s in range(0, len(q), chunk):
-        inter = q[s:s + chunk] @ b.T
-        union = qa[s:s + chunk, None] + ba[None, :] - inter
-        iou = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
-        out[s:s + chunk] = np.argmax(iou, axis=1)
+    q_bool = np.asarray(query_fps, bool).reshape(len(query_fps), -1)
+    b_bool = np.asarray(bank_fps, bool).reshape(len(bank_fps), -1)
+    qa, ba = q_bool.sum(1).astype(np.float32), b_bool.sum(1).astype(np.float32)
+    out = np.zeros(len(q_bool), np.int64)
+    bank_chunk = bank_chunk or len(b_bool)
+    b = b_dev = ba_dev = None
+    if device:
+        import torch
+        b_dev = torch.from_numpy(b_bool).to(device).float()
+        ba_dev = torch.from_numpy(ba).to(device)
+    else:
+        b = b_bool.astype(np.float32)
+    for s in range(0, len(q_bool), chunk):
+        qas = qa[s:s + chunk]
+        best_iou = np.full(len(qas), -1.0, np.float32)
+        best_idx = np.zeros(len(qas), np.int64)
+        if device:
+            qs_dev = torch.from_numpy(q_bool[s:s + chunk]).to(device).float()
+            qas_dev = torch.from_numpy(qas).to(device)
+        else:
+            qs = q_bool[s:s + chunk].astype(np.float32)
+        for t in range(0, len(b_bool), bank_chunk):
+            if device:
+                bt_dev = b_dev[t:t + bank_chunk]
+                bat_dev = ba_dev[t:t + bank_chunk]
+                inter_dev = qs_dev @ bt_dev.T
+                union_dev = qas_dev[:, None] + bat_dev[None, :] - inter_dev
+                iou_dev = torch.where(union_dev > 0, inter_dev / union_dev,
+                                      torch.zeros_like(inter_dev))
+                iou = iou_dev.cpu().numpy()
+            else:
+                bt, bat = b[t:t + bank_chunk], ba[t:t + bank_chunk]
+                inter = qs @ bt.T
+                union = qas[:, None] + bat[None, :] - inter
+                iou = np.divide(inter, union, out=np.zeros_like(inter), where=union > 0)
+            local_idx = np.argmax(iou, axis=1)
+            local_best = iou[np.arange(len(qas)), local_idx]
+            better = local_best > best_iou
+            best_iou[better] = local_best[better]
+            best_idx[better] = local_idx[better] + t
+        out[s:s + chunk] = best_idx
     return out
 
 
@@ -1128,7 +1249,39 @@ def retrieve_nn(query_fps: np.ndarray, bank_fps: np.ndarray, chunk: int = 512) -
 # the corpus as height fields, cached once
 # ==================================================================================================
 
-def build_cache(path: Path = CACHE, force: bool = False) -> dict:
+def cache_batch_size(n: int, workers: int) -> int:
+    """Rows per `_build_cache_batch` job: ~20 jobs/worker, amortising `open_real_corpus`'s own
+    identity-hash cost (paid once per job, not once per row) without making any one job so large
+    that a slow worker stalls the whole pool near the end of a run."""
+    if n < 1 or workers < 1:
+        raise ValueError(f"#183: n and workers must be positive, got n={n} workers={workers}")
+    return max(1, n // (workers * 20))
+
+
+def _build_cache_batch(job: tuple) -> list:
+    """One worker's slice of `build_cache`'s per-row height-field extraction (#183).
+
+    Opens its own corpus handle -- inheriting one across `fork` is unsafe with h5py, the same
+    reason `buildingworld_baseline._score_batch` does the same; `spawn` (used by the caller) is
+    what makes that safe rather than accidental.
+    """
+    path, rows = job
+    with open_real_corpus(path) as g:
+        out = []
+        for b in rows:
+            gt = np.asarray(g["sdf"][int(b)], np.float32) <= 0
+            fp = np.asarray(g["footprint"][int(b)]) > 0
+            hf = height_field(gt, fp)
+            if hf is None:
+                out.append(None)
+                continue
+            y0, y1, target = hf
+            out.append((fp, y0, y1 - y0 + 1, np.clip(target, 0, 255).astype(np.uint8)))
+        return out
+
+
+def build_cache(path: Path | None = None, force: bool = False,
+                corpus_scope: str = "legacy", workers: int = 0) -> dict:
     """Every corpus row as (footprint, base level, extent, target height map) + its conditioning.
 
     Keyed by the **ledger**'s rows (#161: `row`/`region`/`held_out`/`height_m`, split out of
@@ -1137,8 +1290,35 @@ def build_cache(path: Path = CACHE, force: bool = False) -> dict:
     before it can be trained on. `held_out` is still the one split all of this project's arms have
     been scored against; it just no longer lives beside the latents. Reading the 64^3 SDFs once and
     keeping only the height field turns 37 GB into 165 MB, which is the whole reason this task trains
-    in minutes.
+    in minutes -- **at the legacy 35,623-row scale**; see `workers` below for why that stopped being
+    true once BuildingWorld's ~1.56M rows entered the ledger.
+
+    `corpus_scope` (#183 arm 1): the ledger has grown from 35,776 legacy (NL/DE/JP) rows to
+    1,562,401 rows since #174-#177 folded BuildingWorld in. BuildingWorld rows carry the #171
+    style-bucket scheme's `region` sentinel (-1) since that scheme is not wired into this arm yet
+    -- an unfiltered read fails loudly at `validate_region_ids` rather than silently training on a
+    40x larger, differently-conditioned corpus, but that failure is not a *scope selector*.
+    `"legacy"` (default -- matches every existing checkpoint's training population, `heightmap_
+    ce.pt` included) restricts to the frozen `row < FROZEN_SPLIT_N_TOTAL` prefix. `"all"` takes
+    every ledger row and requires a region scheme that actually covers BuildingWorld's rows (#171
+    landed it -- see `source_provenance.BUILDINGWORLD_CITY_BUCKET`).
+
+    `workers` (#183 arms 2-3): a random 500-row sample of `corpus_scope="all"`'s ~1.56M rows,
+    read serially, measured 73 ms/row -- ~32 hours for the full build, a cost the legacy
+    35,623-row scale never had to pay (that cache predates BuildingWorld and was built once,
+    seriallly, in the minutes the docstring above describes). `0` (default) auto-selects
+    `min(mp.cpu_count(), 48)`, matching `build_program_cache`'s own established convention on
+    this file -- pass `1` for the old strictly-serial path (e.g. under a debugger, or wherever
+    `spawn`-based multiprocessing itself is unavailable). Parallelism changes wall-clock only:
+    each row's own footprint/height-field extraction is independent and order-preserving here,
+    so the written cache is byte-for-byte what the serial loop would have produced.
     """
+    import multiprocessing as mp
+
+    if corpus_scope not in CORPUS_SCOPES:
+        raise ValueError(f"#183: corpus_scope must be one of {CORPUS_SCOPES}, got {corpus_scope!r}")
+    if path is None:
+        path = CACHE if corpus_scope == "legacy" else CACHE_ALL
     # #162: cached training/evaluation must not bypass the raw corpus identity check.
     with open_real_corpus(H5):
         pass
@@ -1147,11 +1327,13 @@ def build_cache(path: Path = CACHE, force: bool = False) -> dict:
             out = {k: d[k] for k in d.files}
         cache_provenance(out)
         return out
+    n_regions = N_REGIONS if corpus_scope == "legacy" else N_REGIONS_ALL
     ledger = read_ledger(LEDGER_PATH)
-    rows = ledger["row"].astype(np.int32)
-    held = (ledger["held_out"] == 1).astype(np.uint8)
-    region = validate_region_ids(ledger["region"]).astype(np.int8)
-    height_m = ledger["height_m"].astype(np.float32)
+    scope_mask = scope_mask_for(ledger["row"], corpus_scope)
+    rows = ledger["row"][scope_mask].astype(np.int32)
+    held = (ledger["held_out"][scope_mask] == 1).astype(np.uint8)
+    region = validate_region_ids(ledger["region"][scope_mask], n_regions=n_regions).astype(np.int8)
+    height_m = ledger["height_m"][scope_mask].astype(np.float32)
     n = len(rows)
     fps = np.zeros((n, RES, RES), np.uint8)
     targets = np.zeros((n, RES, RES), np.uint8)
@@ -1159,21 +1341,22 @@ def build_cache(path: Path = CACHE, force: bool = False) -> dict:
     extents = np.zeros(n, np.int16)
     ok = np.zeros(n, np.uint8)
     t0 = time.time()
-    with open_real_corpus(H5) as g:
-        for k, b in enumerate(rows):
-            gt = np.asarray(g["sdf"][int(b)], np.float32) <= 0
-            fp = np.asarray(g["footprint"][int(b)]) > 0
-            hf = height_field(gt, fp)
-            if hf is None:
-                continue
-            y0, y1, target = hf
-            fps[k] = fp
-            targets[k] = np.clip(target, 0, 255)
-            y0s[k], extents[k], ok[k] = y0, y1 - y0 + 1, 1
-            if (k + 1) % 5000 == 0:
-                print(f"  [cache] {k+1}/{n}  {time.time()-t0:.0f}s", flush=True)
+    workers = workers or min(mp.cpu_count(), 48)
+    batch = cache_batch_size(n, workers)
+    jobs = [(H5, rows[i:i + batch]) for i in range(0, n, batch)]
+    k = 0
+    with mp.get_context("spawn").Pool(workers) as pool:
+        for results in pool.imap(_build_cache_batch, jobs):
+            for r in results:
+                if r is not None:
+                    fp, y0, extent, target = r
+                    fps[k], targets[k], y0s[k], extents[k], ok[k] = fp, target, y0, extent, 1
+                k += 1
+                if k % 20000 == 0:
+                    print(f"  [cache] {k}/{n}  {time.time()-t0:.0f}s", flush=True)
+    assert k == n, f"#183: processed {k} rows, expected {n} -- job splitting dropped/duplicated rows"
     out = dict(row=rows, held=held, region=region, height_m=height_m,
-               fp=fps, target=targets, y0=y0s, extent=extents, ok=ok)
+               fp=fps, target=targets, y0=y0s, extent=extents, ok=ok, n_regions=n_regions)
     cache_provenance(out)
     path.parent.mkdir(parents=True, exist_ok=True)
     np.savez(path, **out)
@@ -1223,7 +1406,8 @@ def head_channels(objective: str) -> int:
 
 
 def make_model(objective: str, width: int, k_planes: int, plane_head: str = "regress",
-              k_hyp: int = 1, shape_channels: tuple[str, ...] = ()):
+              k_hyp: int = 1, shape_channels: tuple[str, ...] = (),
+              n_regions: int = N_REGIONS):
     """The one place an objective chooses an architecture.
 
     `k_hyp` (#8) only widens the 'ce' head's final 1x1 conv to `k_hyp` independent copies of the
@@ -1233,11 +1417,14 @@ def make_model(objective: str, width: int, k_planes: int, plane_head: str = "reg
     `shape_channels` (#173) only widens the trunk's FIRST layer, by the same amount
     `conditioning_channel_names` widens the input; a `shape_channels=()` model is bit-for-bit what
     every arm before #173 already built.
+
+    `n_regions` (#183 arms 2-3) does the same for the region one-hot band; the default reproduces
+    every model built before this parameter existed.
     """
     if k_hyp > 1 and objective != "ce":
         raise ValueError(f"k_hyp > 1 needs a distribution per hypothesis; "
                          f"'{objective}' has no per-column posterior to multiply")
-    in_channels = len(conditioning_channel_names(shape_channels))
+    in_channels = len(conditioning_channel_names(shape_channels, n_regions=n_regions))
     if objective == "program":
         return build_program_model(K_OPS, width, plane_head, in_channels)
     if objective == "planes":
@@ -2159,7 +2346,7 @@ class HeightFieldSet:
 
     def __init__(self, cache: dict, idx: np.ndarray, augment: bool, seed: int = 0,
                  program: dict | None = None, plane_head: str = "regress",
-                 shape_channels: tuple[str, ...] = ()):
+                 shape_channels: tuple[str, ...] = (), drop_region: bool = False):
         self.plane_head = plane_head
         self.shape_channels = validate_shape_channels(shape_channels)
         self.fp = cache["fp"][idx] > 0
@@ -2167,6 +2354,9 @@ class HeightFieldSet:
         self.extent = cache["extent"][idx].astype(np.int32)
         self.height_m = cache["height_m"][idx]
         self.region = cache["region"][idx].astype(np.int32)
+        # #183 arm 3: drop_region overrides the cache's own real scheme size to 0 -- condition_
+        # channels then omits the region one-hot band entirely, regardless of self.region's values.
+        self.n_regions = 0 if drop_region else int(cache.get("n_regions", N_REGIONS))
         self.augment, self.rng = augment, np.random.default_rng(seed)
         self.program = None
         if program is not None:
@@ -2185,7 +2375,8 @@ class HeightFieldSet:
             if self.augment:
                 fp, target = _d4(fp, target, k, flip)
             xs.append(condition_channels(fp, int(self.extent[i]), float(self.height_m[i]),
-                                         int(self.region[i]), self.shape_channels))
+                                         int(self.region[i]), self.shape_channels,
+                                         n_regions=self.n_regions))
             ys.append(carve_depth(target, fp, int(self.extent[i])))
             if self.program is not None:
                 # ⚠️ the SAME symmetry as the footprint above, drawn once: a program augmented
@@ -2205,6 +2396,78 @@ class HeightFieldSet:
             if self.program is not None else None
         return (np.stack(xs), np.stack(ys).astype(np.int64),
                 self.extent[sel].astype(np.float32), prog)
+
+
+def prefetch_iter(items, worker, depth: int = 2):
+    """Yield `worker(item)` for each `item`, one call running ahead of consumption in a background
+    thread, so a slow CPU-bound `worker` overlaps with whatever the consumer does with its result.
+
+    #183: `train()`'s hot loop called `HeightFieldSet.batch` (CPU-bound: `_d4` augmentation, then
+    `condition_channels`'s per-row `distance_transform_edt`) synchronously, immediately followed by
+    the GPU forward/backward -- fine at the legacy 35,623-row scale (near-100% measured GPU
+    utilization there), but a real ping-pong once BuildingWorld's ~1.5M rows made each batch's CPU
+    prep and GPU compute comparably expensive (measured 52% GPU utilization: the GPU sits idle for
+    roughly half of every step waiting on single-threaded CPU work).
+
+    Deliberately ONE background thread, not a worker pool: `worker` is called in strict `items`
+    order from that single thread, so any state it mutates (e.g. `HeightFieldSet`'s own per-call
+    `self.rng` advancement) sees the EXACT same call sequence a plain `for item in items:
+    worker(item)` loop would produce -- this changes wall-clock only, never which random draws an
+    augmented batch gets, unlike a multi-process/multi-worker split (each worker holding its own
+    forked, independently-advancing copy of `self.rng`) would. A `depth`-item queue holds the
+    result;`worker` runs one call ahead of the consumer, which is enough for a Python thread to
+    overlap real work whenever the GIL is released -- true for both `worker`'s own numpy/scipy calls
+    and every CUDA kernel launch/sync the consumer does with the previous result.
+
+    An exception in `worker` is re-raised here, in the consumer, once its item is reached -- not
+    silently dropped, and not raised out of order.
+
+    A consumer that stops early (`break`, an exception of its own, or simply dropping the
+    generator) must not deadlock the producer thread blocked on a full queue with nowhere left to
+    put its next result -- `stop` and the drain loop below exist for exactly that: signal, then
+    keep unblocking `put` until the thread notices and exits.
+    """
+    import queue
+    import threading
+
+    q: queue.Queue = queue.Queue(maxsize=max(1, depth))
+    SENTINEL = object()
+    stop = threading.Event()
+
+    def run():
+        try:
+            for item in items:
+                if stop.is_set():
+                    return
+                result = worker(item)
+                if stop.is_set():
+                    return
+                q.put((True, result))
+        except BaseException as exc:                       # noqa: BLE001 -- re-raised, not eaten
+            if not stop.is_set():
+                q.put((False, exc))
+        finally:
+            q.put(SENTINEL)
+
+    t = threading.Thread(target=run, daemon=True)
+    t.start()
+    try:
+        while True:
+            got = q.get()
+            if got is SENTINEL:
+                return
+            ok, payload = got
+            if not ok:
+                raise payload
+            yield payload
+    finally:
+        stop.set()
+        while t.is_alive():
+            try:
+                q.get(timeout=0.1)
+            except queue.Empty:
+                pass
+        t.join()
 
 
 def train(cache: dict, args) -> Path:
@@ -2250,9 +2513,10 @@ def train(cache: dict, args) -> Path:
             if args.objective == "program" else None)
     shape_channels = validate_shape_channels(args.shape_channels)
     tr = HeightFieldSet(cache, tr_idx, augment=not args.no_aug, seed=args.seed, program=prog,
-                        plane_head=args.plane_head, shape_channels=shape_channels)
+                        plane_head=args.plane_head, shape_channels=shape_channels,
+                        drop_region=args.drop_region)
     va = HeightFieldSet(cache, val_idx, augment=False, program=prog, plane_head=args.plane_head,
-                        shape_channels=shape_channels)
+                        shape_channels=shape_channels, drop_region=args.drop_region)
     print(f"[train] {len(tr)} buildings, {len(va)} validation, objective={args.objective}"
           + (f", plane_head={args.plane_head}" if args.objective == "program" else "")
           + (f", shape_channels={list(shape_channels)}" if shape_channels else "")
@@ -2287,7 +2551,9 @@ def train(cache: dict, args) -> Path:
               + f"   (tau={TYPE_TEMPERATURE})", flush=True)
 
     model = make_model(args.objective, args.width, args.k_planes, args.plane_head,
-                       args.k_hyp, shape_channels).to(dev)
+                       args.k_hyp, shape_channels,
+                       n_regions=(0 if args.drop_region
+                                 else int(cache.get("n_regions", N_REGIONS)))).to(dev)
     n_par = sum(p.numel() for p in model.parameters())
     opt = torch.optim.AdamW(model.parameters(), lr=args.lr, weight_decay=1e-4)
     steps = args.epochs * max(len(tr) // args.batch, 1)
@@ -2333,9 +2599,11 @@ def train(cache: dict, args) -> Path:
     for ep in range(args.epochs):
         model.train()
         order = rng.permutation(len(tr))
-        run = 0.0
-        for s in range(0, len(order) - args.batch + 1, args.batch):
-            x, y, e, p = to_dev(tr.batch(order[s:s + args.batch]))
+        slices = [order[s:s + args.batch]
+                 for s in range(0, len(order) - args.batch + 1, args.batch)]
+        run, n_batches = 0.0, 0
+        for batch in prefetch_iter(slices, tr.batch):
+            x, y, e, p = to_dev(batch)
             loss = loss_of(x, y, e, p)
             opt.zero_grad(set_to_none=True)
             loss.backward()
@@ -2343,7 +2611,8 @@ def train(cache: dict, args) -> Path:
             opt.step()
             sched.step()
             run += float(loss.detach())
-        run /= max(len(order) // args.batch, 1)
+            n_batches += 1
+        run /= max(n_batches, 1)
         model.eval()
         vl, ve, vm = _validate(model, va, val_carve, args.objective, args.quantile, dev,
                                args.plane_head, a_prior, t_prior, args.k_hyp)
@@ -2351,7 +2620,7 @@ def train(cache: dict, args) -> Path:
                           val_symmetric=ve + vm))
         mark = ""
         snap = dict(state=model.state_dict(), objective=args.objective, width=args.width,
-                    **cache_provenance(cache, shape_channels),
+                    **cache_provenance(cache, shape_channels, drop_region=args.drop_region),
                     shape_channels=list(shape_channels),
                     quantile=args.quantile, k_planes=args.k_planes, k_hyp=args.k_hyp,
                     plane_head=args.plane_head, slope_weight=args.slope_weight,
@@ -2456,8 +2725,9 @@ def predict(ckpt: Path, held: dict, batch: int = 64, cpu: bool = False,
     head = d.get("plane_head", "regress")
     k_hyp = d.get("k_hyp", 1)
     shape_channels = validate_shape_channels(d.get("shape_channels", ()))  # #173, default legacy ()
+    n_regions = int(d.get("n_regions", N_REGIONS))  # #183: default legacy for a pre-#183 checkpoint
     model = make_model(d["objective"], d["width"], d.get("k_planes", 6), head, k_hyp,
-                       shape_channels).to(dev)
+                       shape_channels, n_regions=n_regions).to(dev)
     model.load_state_dict(d["state"])
     model.eval()
     out = np.zeros((len(held["fp"]), RES, RES), np.int16)
@@ -2466,7 +2736,7 @@ def predict(ckpt: Path, held: dict, batch: int = 64, cpu: bool = False,
             sel = range(s, min(s + batch, len(out)))
             x = np.stack([condition_channels(held["fp"][i], int(held["extent"][i]),
                                              float(held["height_m"][i]), int(held["region"][i]),
-                                             shape_channels)
+                                             shape_channels, n_regions=n_regions)
                           for i in sel])
             xt = torch.from_numpy(x).to(dev)
             if d["objective"] == "planes":
@@ -2709,8 +2979,9 @@ def _program_forward(ckpt: Path, held: dict, cpu: bool = False):
     head = d.get("plane_head", "regress")
     dev = "cuda" if torch.cuda.is_available() and not cpu else "cpu"
     shape_channels = validate_shape_channels(d.get("shape_channels", ()))  # #173, default legacy ()
+    n_regions = int(d.get("n_regions", N_REGIONS))  # #183: default legacy for a pre-#183 checkpoint
     model = make_model("program", d["width"], d.get("k_planes", 6), head,
-                       shape_channels=shape_channels).to(dev)
+                       shape_channels=shape_channels, n_regions=n_regions).to(dev)
     model.load_state_dict(d["state"])
     model.eval()
     A, T, P = [], [], []
@@ -2719,7 +2990,7 @@ def _program_forward(ckpt: Path, held: dict, cpu: bool = False):
             sel = range(s, min(s + 64, len(held["fp"])))
             x = np.stack([condition_channels(held["fp"][i], int(held["extent"][i]),
                                              float(held["height_m"][i]), int(held["region"][i]),
-                                             shape_channels)
+                                             shape_channels, n_regions=n_regions)
                           for i in sel])
             al, tl, pr = model(torch.from_numpy(x).to(dev))
             A.append(al.cpu().numpy())
@@ -3885,6 +4156,21 @@ def main() -> None:
                          "`assign_prior` has no equivalent switch: it has never been run isolated "
                          "from anything, so there is nothing yet for it to be confounded with.")
     ap.add_argument("--cpu", action="store_true")
+    ap.add_argument("--corpus_scope", default="legacy", choices=CORPUS_SCOPES,
+                    help="#183: 'legacy' (default) trains on the frozen pre-BuildingWorld "
+                         "35,776-row prefix, matching every existing checkpoint. 'all' includes "
+                         "every ledger row with #171's style-bucket region scheme (9-wide)")
+    ap.add_argument("--cache_workers", type=int, default=0,
+                    help="#183: worker processes for build_cache's per-row extraction; 0 (default) "
+                         "auto-selects min(cpu_count, 48). Only matters on a cache miss -- "
+                         "'legacy' has a committed cache and rarely rebuilds; 'all' does not and "
+                         "this is what makes a ~1.56M-row build tractable")
+    ap.add_argument("--drop_region", action="store_true",
+                    help="#183 arm 3: omit the region one-hot conditioning entirely -- tests "
+                         "whether the channel (#171's style buckets under --corpus_scope all, or "
+                         "the legacy NL/DE/JP one under 'legacy') ever mattered. Shares its "
+                         "corpus_scope's own cache unmodified; only the model's input width and "
+                         "the saved checkpoint's own n_regions=0 claim differ from arm 2")
     ap.add_argument("--rebuild_cache", action="store_true")
     ap.add_argument("--rebuild_program_cache", action="store_true",
                     help="re-fit #6's slot labels over the whole corpus (56 s on 48 cores)")
@@ -3947,7 +4233,8 @@ def main() -> None:
                             + ("_class" if args.objective == "program"
                                and args.plane_head == "class" else ""))
 
-    cache = build_cache(force=args.rebuild_cache)
+    cache = build_cache(force=args.rebuild_cache, corpus_scope=args.corpus_scope,
+                       workers=args.cache_workers)
 
     if args.diagnose_program:
         ids = [int(i) for i in json.load(open(args.ids_from))["ids"]]

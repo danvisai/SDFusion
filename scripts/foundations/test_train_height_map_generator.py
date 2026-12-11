@@ -23,6 +23,7 @@ import unittest
 from pathlib import Path
 
 import numpy as np
+import torch
 from scipy import ndimage
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
@@ -50,8 +51,10 @@ from scripts.foundations.train_height_map_generator import (  # noqa: E402
     roof_shape_stats, summarise, verdict, fit_decode, FitBias, smooth_heightmap,
     wta_ce_loss, decode_wta, bank_eligibility,
     cache_corpus_identity, cache_provenance, validate_checkpoint_provenance,
-    validate_region_ids, validate_shape_channels,
+    validate_region_ids, validate_shape_channels, scope_mask_for, CORPUS_SCOPES,
+    N_REGIONS_ALL, cache_batch_size, prefetch_iter, HeightFieldSet,
 )
+from utils.frozen_corpus import FROZEN_SPLIT_N_TOTAL
 
 
 def _rect(res, z0, z1, x0, x1):
@@ -591,6 +594,143 @@ class TestConditioningCarriesNoAnswer(unittest.TestCase):
                 condition_channels(fp, 9, 12.0, region)
 
 
+class TestConditioningNRegions(unittest.TestCase):
+    """#183 arms 2-3: the region one-hot band widens for corpus_scope="all", every default
+    (n_regions=N_REGIONS) must stay byte-for-byte what every legacy arm already trained on."""
+
+    def test_default_n_regions_reproduces_the_legacy_channel_count(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        self.assertEqual(condition_channels(fp, 9, 12.0, 1).shape[0], COND_CHANNELS)
+
+    def test_a_wider_n_regions_widens_the_input_by_exactly_the_extra_regions(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        wide = condition_channels(fp, 9, 12.0, 1, n_regions=N_REGIONS_ALL)
+        self.assertEqual(wide.shape[0], COND_CHANNELS + (N_REGIONS_ALL - N_REGIONS))
+
+    def test_a_region_only_valid_under_the_wider_scheme_is_accepted_there_and_only_there(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        region = N_REGIONS  # invalid at the legacy width, valid once buckets exist
+        condition_channels(fp, 9, 12.0, region, n_regions=N_REGIONS_ALL)  # must not raise
+        with self.assertRaises(ValueError):
+            condition_channels(fp, 9, 12.0, region)  # legacy default still rejects it
+
+    def test_conditioning_channel_names_count_matches_condition_channels_at_every_width(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        for n_regions in (N_REGIONS, N_REGIONS_ALL):
+            with self.subTest(n_regions=n_regions):
+                names = conditioning_channel_names(n_regions=n_regions)
+                self.assertEqual(len(names), condition_channels(fp, 9, 12.0, 0,
+                                                                 n_regions=n_regions).shape[0])
+
+    def test_make_model_builds_a_first_layer_matching_the_wider_input(self):
+        legacy = make_model("ce", 8, 6)
+        wide = make_model("ce", 8, 6, n_regions=N_REGIONS_ALL)
+        self.assertEqual(wide.e1[0].in_channels,
+                         legacy.e1[0].in_channels + (N_REGIONS_ALL - N_REGIONS))
+
+    def test_cache_provenance_derives_n_regions_from_the_cache_not_the_legacy_default(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 5], np.int8),
+                 "n_regions": N_REGIONS_ALL}
+        prov = cache_provenance(cache)
+        self.assertEqual(prov["n_regions"], N_REGIONS_ALL)
+        self.assertEqual(len(prov["conditioning_channels"]), COND_CHANNELS + (N_REGIONS_ALL - N_REGIONS))
+
+    def test_cache_without_an_n_regions_key_defaults_to_legacy(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 1], np.int8)}
+        self.assertEqual(cache_provenance(cache)["n_regions"], N_REGIONS)
+
+    def test_checkpoint_provenance_with_no_cache_trusts_the_checkpoints_own_claimed_n_regions(self):
+        checkpoint = dict(n_regions=N_REGIONS_ALL,
+                          conditioning_channels=list(conditioning_channel_names(
+                              n_regions=N_REGIONS_ALL)),
+                          corpus_identity_sha256="whatever -- unchecked when cache is None",
+                          region_mapping_sha256=region_mapping_sha256())
+        validate_checkpoint_provenance(checkpoint, cache=None)  # must not raise
+
+    def test_checkpoint_provenance_with_no_cache_still_catches_a_genuinely_stale_channel_list(self):
+        checkpoint = dict(n_regions=N_REGIONS_ALL,
+                          conditioning_channels=list(conditioning_channel_names(
+                              n_regions=N_REGIONS)),  # stale: claims wide but lists legacy-width
+                          corpus_identity_sha256="whatever -- unchecked when cache is None",
+                          region_mapping_sha256=region_mapping_sha256())
+        with self.assertRaisesRegex(ValueError, "conditioning_channels mismatch"):
+            validate_checkpoint_provenance(checkpoint, cache=None)
+
+
+class TestDropRegion(unittest.TestCase):
+    """#183 arm 3: the drop-region control omits the region one-hot band entirely, sharing arm
+    2's exact cache (real, valid per-row region ids) without ever feeding them to the model."""
+
+    def test_n_regions_zero_appends_no_region_channels(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        c = condition_channels(fp, 9, 12.0, region=2, n_regions=0)
+        self.assertEqual(c.shape[0], 4)  # footprint, extent, height, edt -- nothing else
+
+    def test_n_regions_zero_does_not_validate_the_region_value_at_all(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        # A region value miles outside ANY real scheme must not raise -- it is simply never read.
+        condition_channels(fp, 9, 12.0, region=999, n_regions=0)
+
+    def test_dropping_region_changes_nothing_else_about_the_input(self):
+        fp = _rect(16, 2, 10, 3, 11)
+        dropped = condition_channels(fp, 9, 12.0, region=0, n_regions=0)
+        base = condition_channels(fp, 9, 12.0, region=1, n_regions=N_REGIONS)[:4]
+        np.testing.assert_array_equal(dropped, base)
+
+    def test_conditioning_channel_names_omits_region_entries_at_zero(self):
+        names = conditioning_channel_names(n_regions=0)
+        self.assertEqual(len(names), 4)
+        self.assertFalse(any(n.startswith("region_") for n in names))
+
+    def test_make_model_builds_the_narrowest_possible_first_layer(self):
+        dropped = make_model("ce", 8, 6, n_regions=0)
+        legacy = make_model("ce", 8, 6)
+        self.assertEqual(dropped.e1[0].in_channels, legacy.e1[0].in_channels - N_REGIONS)
+
+    def test_cache_provenance_drop_region_reports_zero_but_still_validates_the_raw_column(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 5], np.int8),
+                 "n_regions": N_REGIONS_ALL}
+        prov = cache_provenance(cache, drop_region=True)
+        self.assertEqual(prov["n_regions"], 0)
+        self.assertEqual(len(prov["conditioning_channels"]), 4)
+
+    def test_cache_provenance_drop_region_still_rejects_a_genuinely_invalid_raw_region(self):
+        cache = {"row": np.array([1, 2], np.int32),
+                 "region": np.array([0, N_REGIONS_ALL], np.int8),  # out of range for its OWN scheme
+                 "n_regions": N_REGIONS_ALL}
+        with self.assertRaises(ValueError):
+            cache_provenance(cache, drop_region=True)
+
+    def test_cache_provenance_without_drop_region_is_unaffected(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 5], np.int8),
+                 "n_regions": N_REGIONS_ALL}
+        self.assertEqual(cache_provenance(cache)["n_regions"], N_REGIONS_ALL)
+
+    def test_a_correctly_saved_drop_region_checkpoint_loads_against_its_real_scheme_cache(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 5], np.int8),
+                 "n_regions": N_REGIONS_ALL}
+        checkpoint = cache_provenance(cache, drop_region=True)
+        validate_checkpoint_provenance(checkpoint, cache)  # must not raise
+
+    def test_a_checkpoint_claiming_an_unrelated_third_n_regions_value_is_rejected(self):
+        cache = {"row": np.array([1, 2], np.int32), "region": np.array([0, 5], np.int8),
+                 "n_regions": N_REGIONS_ALL}
+        checkpoint = dict(cache_provenance(cache), n_regions=3)  # neither 0 nor N_REGIONS_ALL
+        with self.assertRaisesRegex(ValueError, "neither 0"):
+            validate_checkpoint_provenance(checkpoint, cache)
+
+    def test_heightfieldset_drop_region_overrides_the_caches_own_n_regions(self):
+        cache = dict(row=np.array([0, 1], np.int32), region=np.array([2, 5], np.int8),
+                     held=np.array([0, 0], np.uint8), height_m=np.array([10.0, 12.0], np.float32),
+                     fp=np.ones((2, 16, 16), np.uint8), target=np.zeros((2, 16, 16), np.uint8),
+                     y0=np.array([0, 0], np.int16), extent=np.array([9, 9], np.int16),
+                     ok=np.array([1, 1], np.uint8), n_regions=N_REGIONS_ALL)
+        ds = HeightFieldSet(cache, np.array([0, 1]), augment=False, drop_region=True)
+        self.assertEqual(ds.n_regions, 0)
+        x, *_ = ds.batch(np.array([0]))
+        self.assertEqual(x.shape[1], 4)
+
+
 class TestShapeChannels(unittest.TestCase):
     """#173: opt-in footprint-shape flat-plane channels. Default empty leaves every prior arm's
     input byte-for-byte unchanged; the two offered stats must be canonically ordered, D4-invariant
@@ -792,6 +932,126 @@ class TestCheckpointProvenance(unittest.TestCase):
             validate_checkpoint_provenance(checkpoint, cache)
 
 
+class TestCorpusScope(unittest.TestCase):
+    """#183 arm 1: the ledger grew 40x when BuildingWorld folded in; `build_cache` must not
+    silently widen an existing arm's training population underneath it."""
+
+    def test_legacy_scope_keeps_only_the_frozen_prefix(self):
+        rows = np.array([0, 35_775, 35_776, 1_562_553])
+        np.testing.assert_array_equal(scope_mask_for(rows, "legacy"),
+                                      [True, True, False, False])
+
+    def test_all_scope_keeps_every_row(self):
+        rows = np.array([0, 35_776, 1_562_553])
+        np.testing.assert_array_equal(scope_mask_for(rows, "all"), [True, True, True])
+
+    def test_boundary_is_exclusive_at_frozen_split_n_total(self):
+        rows = np.array([FROZEN_SPLIT_N_TOTAL - 1, FROZEN_SPLIT_N_TOTAL])
+        np.testing.assert_array_equal(scope_mask_for(rows, "legacy"), [True, False])
+
+    def test_unknown_scope_is_rejected(self):
+        with self.assertRaisesRegex(ValueError, "corpus_scope"):
+            scope_mask_for(np.array([0]), "buildingworld_only")
+
+    def test_every_declared_scope_is_actually_selectable(self):
+        for scope in CORPUS_SCOPES:
+            scope_mask_for(np.array([0]), scope)  # must not raise
+
+
+class TestPrefetchIter(unittest.TestCase):
+    """#183: train()'s hot loop overlaps CPU batch prep with GPU compute via one background
+    thread. Must preserve exact call order (so a stateful worker like HeightFieldSet.batch, which
+    advances its own rng per call, sees an identical sequence to a plain synchronous loop) and
+    never drop or reorder an exception."""
+
+    def test_yields_worker_results_in_order(self):
+        seen = []
+        def worker(i):
+            seen.append(i)
+            return i * i
+        result = list(prefetch_iter(range(20), worker))
+        self.assertEqual(result, [i * i for i in range(20)])
+        self.assertEqual(seen, list(range(20)))  # worker called in strict item order
+
+    def test_every_item_is_processed_exactly_once(self):
+        counts = {}
+        def worker(i):
+            counts[i] = counts.get(i, 0) + 1
+            return i
+        list(prefetch_iter(range(50), worker))
+        self.assertEqual(counts, {i: 1 for i in range(50)})
+
+    def test_empty_input_yields_nothing(self):
+        self.assertEqual(list(prefetch_iter([], lambda i: i)), [])
+
+    def test_a_worker_exception_propagates_to_the_consumer_not_silently(self):
+        def worker(i):
+            if i == 3:
+                raise ValueError("boom")
+            return i
+        got = []
+        with self.assertRaisesRegex(ValueError, "boom"):
+            for x in prefetch_iter(range(10), worker):
+                got.append(x)
+        self.assertEqual(got, [0, 1, 2])  # items before the failing one were still delivered
+
+    def test_breaking_out_early_does_not_hang(self):
+        def worker(i):
+            return i
+        got = []
+        for x in prefetch_iter(range(1000), worker, depth=2):
+            got.append(x)
+            if x == 5:
+                break
+        self.assertEqual(got, list(range(6)))
+
+    def test_a_stateful_worker_sees_the_same_sequence_as_a_plain_loop(self):
+        """The property `train()`'s rng-advancing HeightFieldSet.batch depends on."""
+        class Counter:
+            def __init__(self):
+                self.n = 0
+            def next(self, _):
+                self.n += 1
+                return self.n
+        plain, threaded = Counter(), Counter()
+        expected = [plain.next(i) for i in range(30)]
+        actual = list(prefetch_iter(range(30), threaded.next))
+        self.assertEqual(actual, expected)
+
+
+class TestCacheBatchSize(unittest.TestCase):
+    """#183 arms 2-3: build_cache's parallel dispatch, sized without needing a real corpus fixture
+    (every worker opens its own file, which is the one part genuinely untestable without one)."""
+
+    def test_batch_covers_every_row_exactly_once(self):
+        for n, workers in ((1, 1), (19, 1), (20, 1), (1000, 8), (1_562_401, 48)):
+            with self.subTest(n=n, workers=workers):
+                batch = cache_batch_size(n, workers)
+                self.assertGreaterEqual(batch, 1)
+                covered = sum(min(batch, n - i) for i in range(0, n, batch))
+                self.assertEqual(covered, n)
+
+    def test_roughly_twenty_jobs_per_worker_at_buildingworld_scale(self):
+        n, workers = 1_562_401, 48
+        batch = cache_batch_size(n, workers)
+        n_jobs = -(-n // batch)  # ceil division
+        self.assertTrue(15 <= n_jobs / workers <= 25)
+
+    def test_rejects_nonpositive_n_or_workers(self):
+        for n, workers in ((0, 8), (-1, 8), (100, 0), (100, -1)):
+            with self.subTest(n=n, workers=workers), self.assertRaises(ValueError):
+                cache_batch_size(n, workers)
+
+    def test_job_slices_reconstruct_the_original_row_order_exactly(self):
+        rows = np.arange(1000, 1500)
+        batch = cache_batch_size(len(rows), 4)
+        jobs = [rows[i:i + batch] for i in range(0, len(rows), batch)]
+        np.testing.assert_array_equal(np.concatenate(jobs), rows)
+
+    def test_a_single_worker_still_produces_at_least_one_job(self):
+        self.assertEqual(cache_batch_size(3, 1), 1)
+
+
 class TestDecode(unittest.TestCase):
     """Argmax, not expectation: the mean of a bimodal roof distribution is a roof nobody built."""
 
@@ -872,6 +1132,18 @@ class TestRetrievalBaseline(unittest.TestCase):
         q = _rect(16, 2, 10, 2, 10)
         bank = np.stack([_rect(16, 0, 3, 0, 3), _rect(16, 12, 16, 12, 16)])
         self.assertIn(int(retrieve_nn(q[None], bank)[0]), (0, 1))
+
+    @unittest.skipUnless(torch.cuda.is_available(), "no CUDA device for this test")
+    def test_the_gpu_device_path_matches_cpu_exactly_including_ties(self):
+        """#178: only the matmul moves to the device; tie-break argmax stays on CPU numpy, so a
+        chunked, multi-tie case (not just one query) must come back bit-identical either way."""
+        rng = np.random.default_rng(178)
+        bank = rng.random((37, 16, 16)) > 0.55
+        bank[5], bank[19] = bank[2], bank[2]                # forces cross-chunk IoU ties
+        query = rng.random((11, 16, 16)) > 0.55
+        cpu = retrieve_nn(query, bank, chunk=3, bank_chunk=6)
+        gpu = retrieve_nn(query, bank, chunk=3, bank_chunk=6, device="cuda")
+        np.testing.assert_array_equal(gpu, cpu)
 
 
 class TestBankEligibility(unittest.TestCase):
