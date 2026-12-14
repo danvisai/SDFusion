@@ -1,0 +1,38 @@
+---
+tags: [3d, building-generation, procedural-content-generation]
+---
+
+# Generative Towns - weights
+
+Weights for the approaches in the Generative Towns study: generating building massing from a footprint.
+Code, paper and browser demo: https://github.com/danvisai/SDFusion
+
+| file | what it is | notes |
+|---|---|---|
+| `massing-heightmap/heightmap_ce.pt` | Height-field U-Net, 3.4M parameters. Inputs: footprint, height, region. | 411 held-out buildings that need carving: median surplus 0.060 (median decode), against 0.231 for extrusion. Rounded roofs. |
+| `massing-vecset/vecset_v4_surf.pth` | Latent-set diffusion, served by the town editor | Needs the Dora-VAE codec, which is not redistributed here. |
+| `massing-vecset/vecset_v5_surfband_step230000.pth` | Latent-set diffusion with the decoded-surface loss | Bimodal: hollows a large share of buildings. |
+| `massing-vecset/monolith_v1.pth` | Monolithic baseline from the detail-composition comparison | The comparison it belongs to failed its test. |
+| `massing-vecset/stage3a_lod2_deployed.pth` | Dense-volume conditional diffusion (large) | Near-copies its input. |
+| `sculptor/planner.pth` | Part-layout planner used by the SDF Sculptor | Trained on BuildingNet. |
+
+No approach here meets all of: faithful massing, clean roofs, stable editing. These are research weights.
+
+## Training data and attribution
+- 3D BAG (Netherlands), CC BY 4.0: (c) 3DBAG by tudelft3d and 3DGI.
+- LoD2 North Rhine-Westphalia (Germany), dl-de/zero-2-0.
+- Project PLATEAU (Japan), CC BY 4.0: data source Project PLATEAU by MLIT. These rows contain no roof geometry.
+- The part planner uses BuildingNet annotations; check BuildingNet's terms before reuse.
+
+## Licence
+Not yet chosen. Ask the authors before reusing.
+
+## Loading
+```python
+import torch
+from scripts.foundations import train_height_map_generator as hm   # from the code repository
+ck = hm.load_checkpoint("massing-heightmap/heightmap_ce.pt")
+net = hm.build_model(hm.head_channels(ck["objective"]), width=ck["width"])
+net.load_state_dict(ck["state"])
+```
+These are PyTorch pickle files; load only files you trust.

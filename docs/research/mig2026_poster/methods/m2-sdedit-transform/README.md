@@ -19,7 +19,9 @@ transform against generating from noise; `scripts/server/refine.py` serves it;
 
 ## Outputs and results
 - Median footprint IoU roughly doubled, **0.30 to 0.61**.
-- Massing IoU **0.472 vs 0.390** at n = 277 (transform vs noise).
+- **Not evidence for this method:** 0.472 vs 0.390 at n = 277 is footprint IoU for the C2 decomposition-vs-monolith
+  kill gate (`.scratch/transform-composition-proof/issues/13-decide-c2-kill-gate.md`). That gate FAILED, and
+  ticket 09 found 224 of those 277 ids had been trained on by Stage3a. The poster quoted it here until 2026-12-14.
 - It recovers **massing**, not detail: the residual-correction net aligns footprint to ~0.999 IoU
   while detailed-shape IoU stays ~0.2.
 

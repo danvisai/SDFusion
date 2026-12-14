@@ -86,11 +86,11 @@ that one sells editability better than any static render.
 |---|---|
 | Table 1, rows: extrusion, mean roof, 1-NN, height map CE+median | `docs/wayfinding/solid-first-subtractive-modeling/127-height-map-generator.md`, "The arms - carve-needing subset, n=411" |
 | Table 1, rows: program recovery K=4 / K=16, codec ceiling, and the 100% beats-envelope figures | `docs/wayfinding/solid-first-subtractive-modeling/10-program-recovery.md`, "Results - like-for-like on the 411" |
-| fused through the fitter: `extra` 0.0807, degeneration 0.0049 | `docs/PROJECT_STATE.md` and `docs/INTEGRATION_STATE.md` (#155 `fit_decode`). Its `missing`, 3D IoU and beats-envelope rate are **not** in the record, so the table leaves them blank rather than guessing. |
+| fused through the fitter: `extra` 0.0807, degeneration 0.0049 | `docs/PROJECT_STATE.md` and `docs/INTEGRATION_STATE.md` (#155 `fit_decode`). `missing` 0.0280, 3D IoU 0.8897 and beats-envelope 100% were measured on 2026-12-14 with `--median_decode --fit_decode`, which also reproduces 0.0807 / 0.0049. |
 | 303 already-flat buildings return the extrusion exactly | `127-height-map-generator.md`, "On the 303 already-flat buildings…" |
 | split 26,064 / 2,592 / 7,120; 35,776-building corpus | `153-stratified-split.md`, `docs/PROJECT_STATE.md` |
 | Phase A Chamfer 0.3313 → 0.1068 | thesis `docs/research/GenerativeTowns2.pdf` ch. 4 Table 4.1, via `first_draft/outline.tex` |
-| Phase B footprint IoU 0.30 → 0.61; massing IoU 0.472 vs 0.390 at n=277 | `.scratch/transform-composition-proof/` tickets 09/12; `docs/adr/0003-two-claim-thesis.md` |
+| Phase B footprint IoU 0.30 → 0.61 at n=27 (transform vs noise) | `.scratch/transform-composition-proof/` tickets 09/12; `docs/adr/0003-two-claim-thesis.md` |
 | dense-grid and latent-set routes converge despite 19× parameter gap | `docs/wayfinding/crisp-massing-vecset/a2-pair-result.md` (947M → 0.601, 49.4M → 0.611) |
 | served / measured-but-not-wired status | `docs/PROJECT_STATE.md`, `docs/INTEGRATION_STATE.md` |
 

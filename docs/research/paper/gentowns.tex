@@ -1,0 +1,666 @@
+% Full-length draft. Build: bash build.sh
+% Every number in the result tables is recomputed by analysis.py from data/.
+\documentclass[sigconf, nonacm]{acmart}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{pgfplots}
+\usetikzlibrary{positioning}
+\pgfplotsset{compat=1.16}
+\settopmatter{printfolios=true, printacmref=false}
+\setlength{\emergencystretch}{1.5em}
+\newcommand{\extra}{\texttt{extra}}
+\newcommand{\missing}{\texttt{missing}}
+
+\begin{document}
+
+\title{Generative Towns}
+\subtitle{From Building Footprints to Editable Massing: A Study of Several Approaches}
+
+\author{Danvi Simhadri}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}\state{Indiana}\country{USA}}
+\email{dsimhadr@purdue.edu}
+\author{Jeffery Kesselman}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}\state{Indiana}\country{USA}}
+\author{Dr. Nandhini Giri}
+\affiliation{%
+  \institution{Purdue University, Department of Computer Graphics Technology}
+  \city{West Lafayette}\state{Indiana}\country{USA}}
+
+\begin{abstract}
+Building footprints are plentiful while 3D buildings are still mostly authored by hand. We study how to generate a
+building from its footprint in a form that a user can still edit, and report every approach we built: latent
+diffusion with footprint conditioning and partial-noise editing, dense-volume and latent-set diffusion, composition
+of detail from real elements, a height-field network with fitted shape programs, block-by-block construction with a
+learned validator, and two editors, one over typed operations and one that sculpts the solid directly. The
+approaches answer different questions and were measured with different tests, so we do not rank them. For each we
+give its inputs, method, outputs, evidence and failure modes. Where approaches share a test set of 411 buildings
+that need carving, the height-field decodes trade removed against surplus volume (median surplus 0.060 to 0.118,
+against 0.231 for extrusion), and short fitted programs express real buildings closely. The sculptor shows
+interactive add, carve and re-interpretation of a building. None of the approaches yet delivers generation, clean
+roof geometry and stable editing together.
+\end{abstract}
+
+\keywords{procedural content generation, 3D building generation, shape programs, editable geometry,
+negative results}
+
+\maketitle
+
+%---------------------------------------------------------------------
+\section{Introduction}
+Games, simulations and city digital twins need many distinct buildings. The outline of each building is often
+freely available in OpenStreetMap, but the three-dimensional object is not, and authoring it by hand does not
+scale~\cite{hendrikx2013pcg, ketzler2020digitaltwins}. Procedural grammars scale well once somebody has written
+the rules~\cite{muller2006cga}. Learned generators remove the rule writing but usually return a mesh or a field
+that can only be regenerated: a designer who wants one wing lower loses everything else.
+
+We ask whether a building can be generated from its footprint and height in a form that stays editable. Our target
+representation is a program over a height field on the footprint: an ordered list of \texttt{Layer},
+\texttt{Ramp} and \texttt{CutRoof} operations that compiles deterministically to a watertight solid. We separate
+two questions that are easy to conflate. \emph{Recovery} asks whether short programs can express real buildings;
+it is answered by a search procedure that sees the target. \emph{Generation} asks whether a model can predict a
+building from its conditioning alone.
+
+This paper is a comparative study rather than a case for one system. It contributes:
+\begin{itemize}
+\item a common description of all the approaches, with what each takes in, produces and allows a user to edit
+(Section~\ref{sec:overview});
+\item a corpus measurement showing that the massing in our real-building corpus, at $64^3$, is a height field
+almost without exception (Section~\ref{sec:data});
+\item recovery and generation results for typed height-field programs against simple baselines
+(Sections~\ref{sec:recovery}--\ref{sec:results});
+\item the evidence and failure modes of the other generative routes (Section~\ref{sec:negative}); and
+\item two ways of editing the result, operations on a program and sculpting a solid (Section~\ref{sec:editing}).
+\end{itemize}
+We do not claim end-to-end editable generation as a finished system.
+
+%---------------------------------------------------------------------
+\section{Related Work}
+\textbf{Procedural modelling.} CGA shape grammars derive detailed buildings from authored rules~\cite{muller2006cga},
+and procedural content generation is established practice in games~\cite{hendrikx2013pcg, shaker2016pcg} and
+computational design~\cite{caetano2020computational}. Recent hybrid systems pair generative models with procedural
+assembly for buildings and cities~\cite{buildingblock2025, procgs2025, xie2024citydreamer}.
+
+\textbf{Learned architectural layout and form.} Building-GAN generates volumetric designs from program
+graphs~\cite{chang2021buildinggan}, sequential volumetric design has been studied as representation
+learning~\cite{buildinggym2023}, and Roof-GAN generates roof geometry and relations~\cite{qian2021roofgan}.
+GeoTexBuild generates building models from map footprints together with further user
+inputs~\cite{geotexbuild2025}. Reconstruction methods recover buildings from LiDAR plus
+footprints~\cite{peters20223dbag}; they observe the roof, whereas we must infer it.
+
+\textbf{Shape programs.} CSGNet parses shapes into constructive solid geometry~\cite{sharma2018csgnet},
+ShapeAssembly and DeepCAD generate executable part or CAD sequences~\cite{jones2020shapeassembly, wu2021deepcad},
+StructureNet generates part hierarchies~\cite{mo2019structurenet}, and PLAD learns program inference from
+pseudo-labels~\cite{jones2022plad}. ArcPro predicts architectural layer programs from sparse
+points~\cite{huang2025arcpro}; our \texttt{Layer} operation corresponds to its extruded layer.
+
+\textbf{Implicit and latent generators.} SDFusion diffuses a compressed signed distance
+field~\cite{cheng2023sdfusion}; 3DShape2VecSet and its successors diffuse sets of latent
+tokens~\cite{zhang2023shape2vecset, zhang2024clay, chen2024dora}. SDEdit turns a diffusion prior into an editor by
+partially noising an input~\cite{meng2022sdedit}. These are the starting points of the routes in
+Section~\ref{sec:negative}. Part-labelled building data such as BuildingNet~\cite{selvaraju2021buildingnet} is far
+smaller than the unlabelled geodata we use.
+
+%---------------------------------------------------------------------
+\section{Overview of the Approaches}\label{sec:overview}
+Table~\ref{tab:overview} lists everything we built. The entries are not interchangeable: some generate, some edit,
+some are bounds or baselines. Their evidence also differs in kind, from per-building statistics to a demonstration,
+and numbers from different rows should be compared only where a section says they share a test set.
+
+\begin{table*}
+\caption{All approaches. \emph{Editing} is what a user can change after the output exists.}
+\label{tab:overview}
+\centering\footnotesize
+\begin{tabular}{@{}p{3.5cm}p{3.0cm}p{2.6cm}p{2.9cm}p{4.2cm}@{}}
+\toprule
+approach (section) & takes in & produces & editing & evidence so far \\
+\midrule
+extrusion, mean roof, retrieval (\ref{sec:gen}) & footprint, height & height field & none & 411 buildings, Table~\ref{tab:main} \\
+height-field network (\ref{sec:gen}) & footprint, height, region & height field & through fitting & 411 buildings, two decodes \\
+program fitter and edit engine (\ref{sec:recovery}, \ref{sec:editing}) & a height field (real or predicted) & typed program & add, undo, delete operations & recovery on 411; locality probe \\
+footprint-conditioned diffusion (\ref{sec:sdfusion}) & footprint & signed distance field & regenerate & Chamfer distance (thesis) \\
+partial-noise transform (\ref{sec:sdfusion}) & blockout or user sculpt & signed distance field & re-noise an edit & 27 unseen buildings; renders \\
+detail composition (\ref{sec:compose}) & massing, element library & detailed mesh & choose and place parts & 277-building comparison \\
+dense-volume diffusion (\ref{sec:dense}) & footprint volume, region & signed distance field & regenerate & solidity gate; 411 buildings \\
+latent-set diffusion (\ref{sec:dense}) & blockout tokens & signed distance field & re-project & 411 and 714 buildings \\
+whole-volume voxel editor (\ref{sec:wholevol}) & a generated volume & corrected volume & planned & design and prototype only \\
+SDF Sculptor (\ref{sec:sculptor}) & a building and placed primitives & edited solid, mesh & add, carve, re-interpret & flow tests; video \\
+block-by-block (\ref{sec:blocks}) & partial building & next block & place or remove blocks & validator AUC; one rater \\
+town service and recipes (\ref{sec:editing}) & map image or footprints & town scene & regenerate a building & end-to-end run \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+%---------------------------------------------------------------------
+\section{Data}\label{sec:data}
+\subsection{Sources}
+We ingest open real-building models from three national sources: 3D BAG for the Netherlands~\cite{peters20223dbag}
+(CC BY 4.0, 11{,}776 buildings), LoD2 CityGML from North Rhine-Westphalia\footnote{\url{https://www.opengeodata.nrw.de},
+licence dl-de/zero-2-0.} (12{,}000) and Project PLATEAU for Japan\footnote{\url{https://www.mlit.go.jp/plateau/}, CC BY
+4.0, attribution: Project PLATEAU by MLIT.} (12{,}000). Each building becomes a $64^3$ signed distance field, a
+$64\times64$ footprint mask, a height in metres and a region label.
+
+\textbf{A defect in the Japanese data.} Every one of the 231 Japanese buildings in our held-out set equals the
+extrusion of its footprint, as did every Japanese building in a random sample of 300 rows (the corresponding shares
+are 8\% for Dutch and 20\% for German samples). PLATEAU was ingested at block-model level (LoD1). We have not
+determined whether the selected tiles lack roof surfaces or the ingester failed to read them. Consequently the roof
+results in this paper rest on Dutch and German buildings, and roughly a third of the training and retrieval rows
+teach that no carving is needed.
+
+\subsection{The corpus is a height field}
+Before fitting anything we measured the 714 held-out buildings. Extruding the footprint never misses real volume.
+Of 4{,}324{,}919 surplus voxels, all but 71 lie above the topmost real voxel of their column; none belong to
+through-voids, and only 4 of 1{,}072{,}438 occupied columns are not solid from the base. To this precision every
+building is $\{(x,y,z): y_0 \le y \le h(x,z)\}$. Predicting a building therefore means predicting a
+$64\times64$ map $h$. Courtyard or passage operations cannot fire on this data, although narrow voids could exist in
+reality below the voxel size. This is a statement about the corpus at this resolution, not about architecture.
+
+\subsection{Splits and held-out set}
+Of 35{,}776 rows, 35{,}623 are usable for height-field training. A pinned set of 714 buildings is held out and
+never read by training; the remaining 34{,}909 train the network and form the retrieval bank. A building
+\emph{needs carving} if its extrusion carries at least 2\% surplus. This holds for 411 of the 714 (227 Dutch, 184
+German); the other 303 are already flat. All headline results use the 411, because a large no-change majority
+flatters any aggregate.
+
+%---------------------------------------------------------------------
+\section{Programs and Recovery}\label{sec:recovery}
+\subsection{Vocabulary}
+A program starts from the blockout $h = H$ on every footprint cell, where $H$ is the building height, and applies
+operations that only lower $h$:
+\begin{description}
+\item[\texttt{Layer}$(v, P)$] flattens one connected polygonal region $P$ to height $v$.
+\item[\texttt{Ramp}$(R, a, b, c)$] lowers region $R$ to the plane $a + bx + cz$.
+\item[\texttt{CutRoof}$(k, e, r)$] lowers height with distance from the footprint edge, as a hip roof or a gable
+along either axis.
+\end{description}
+A setback needs no operation of its own: it is a \texttt{Layer} on an inward offset of the footprint.
+
+\subsection{Fitting}
+The fitter is a search, not a learned model. At each step it proposes candidates from the current surplus region,
+keeps only those that never drop below the target $h^\ast$, and applies the one that removes most surplus (greedy)
+or keeps a beam of partial programs. A \texttt{Ramp}'s plane is found by a three-variable linear program that
+minimises $\sum (a + bx + cz - h^\ast)$ over a connected surplus region subject to the plane lying on or above
+$h^\ast$ everywhere in it, so the optimum plane is obtained without sampling. Because no candidate may cut below the
+target, recovered programs have $\missing = 0$ by construction; recovery accuracy is measured by the surplus left.
+
+The procedure, for a budget of $K$ operations and a surplus allowance $\tau$, is:
+\begin{enumerate}
+\item Set $h = H$ on the footprint.
+\item Stop if the surplus $\sum (h - h^\ast) / \sum h^\ast \le \tau$, or if $K$ operations have been applied.
+\item Generate candidates from $h$ and $h^\ast$: hip and gable cuts from the footprint's distance transforms,
+\texttt{Layer} candidates over connected surplus regions, and one linear-program \texttt{Ramp} for each of the
+largest connected surplus regions.
+\item Discard any candidate that would fall below $h^\ast$ anywhere. Apply the one that removes the most voxels and
+go to step 2. Stop if none removes any.
+\end{enumerate}
+The beam variant keeps several partial programs and expands a fixed number of candidates from each. Two stopping
+rules appear in this paper: $\tau = 0.02$ asks for a program that is good enough, and $\tau = 0$ uses the whole
+budget. Table~\ref{tab:recovery} uses $\tau = 0$. The default $\tau = 0.02$ stops at about two operations on the
+typical building, which makes a $K=16$ run look far weaker than the vocabulary is.
+
+\subsection{Measures}
+\missing{} is real volume that was removed and \extra{} is surplus volume that remains, each as a fraction of the
+real building's volume. A building \emph{degenerates} if $\missing \ge 0.15$. We report volumetric IoU as a
+diagnostic only: extrusion already scores 0.81, so IoU alone cannot separate useful carving from doing nothing.
+
+\subsection{How many operations are needed}
+\begin{table}
+\caption{Recovery on the 411 carve-needing buildings with the greedy fitter and no early stop. $K$ is the
+operation budget. \emph{Exact} is the share of buildings left with zero surplus.}
+\label{tab:recovery}
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}rccccc@{}}
+\toprule
+$K$ & median \extra & mean \extra & median IoU & $\extra \le 0.02$ & exact \\
+\midrule
+0 & 0.2308 & -- & 0.8125 & 0\% & 0\% \\
+1 & 0.0882 & 0.0936 & 0.9189 & 29.7\% & 9.0\% \\
+2 & 0.0148 & 0.0401 & 0.9854 & 52.1\% & 19.5\% \\
+4 & 0.0007 & 0.0171 & 0.9993 & 70.1\% & 32.6\% \\
+8 & 0.0002 & 0.0064 & 0.9998 & 89.8\% & 43.1\% \\
+16 & 0.0000 & 0.0020 & 1.0000 & 98.5\% & 55.2\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Table~\ref{tab:recovery} shows that two operations already recover the typical building
+closely and that sixteen leave a mean surplus of 0.2\%. A beam search of width 12 and branching factor 10 at $K=4$
+improves the mean over greedy (0.0154 against 0.0171) but not the median (0.0030 against 0.0007), so we treat the
+two as equivalent in practice. For comparison, encoding and decoding through the Dora shape
+codec~\cite{chen2024dora} alone leaves 0.0015 surplus and 0.0007 missing: a program of sixteen operations loses
+about as little as that learned codec, while remaining editable. Figure~\ref{fig:programs} shows recovered
+programs.
+
+\textbf{Which operations are used.} Among carve-needing buildings the greedy fitter at $K=4$ applies 912
+\texttt{Layer}, 476 \texttt{Ramp} and 23 \texttt{CutRoof} operations; at $K=16$ the counts are 2{,}850, 1{,}186 and 45,
+with a median of 12 operations per building. \texttt{CutRoof}, the operation that most resembles how a person would
+name a roof, is rarely chosen: a single distance-based cut seldom stays on or above a real roof everywhere, and the
+containment rule rejects it. The programs are therefore accurate but not semantically tidy. A pitched roof is often
+described as two ramps plus several layers that mop up voxel stair-steps, where an architect would write one
+operation.
+
+\begin{figure}
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_heightmap.png}
+\caption{Recovery for two buildings at $K=4$, from an earlier version of the fitter. Columns: footprint, true height
+field, replayed height field, remaining surplus; the operation string is printed under each row.}
+\label{fig:programs}
+\end{figure}
+
+%---------------------------------------------------------------------
+\section{Height-Field Generation}\label{sec:gen}
+\subsection{What is predicted}
+The network predicts for every footprint cell the \emph{carve depth} $d = H - h$, classified into 64 integer levels.
+Three choices follow from earlier failures. Depth makes the output purely subtractive, so it cannot leave the
+extrusion. Classification avoids the conditional mean that a squared-error regression produces on a bimodal
+roof/flat distribution. Integer labels need no codec and no latent space. Decoding clamps to $1 \le h \le H$ inside
+the footprint and zero outside, so every output is footprint-exact, solid and no taller than the blockout. It can be
+wrong but not invalid. The clamp does not prevent over-carving, so \missing{} is measured.
+
+\subsection{Network and training}
+The input has seven $64\times64$ channels: footprint mask, height in voxels, log height in metres, distance to the
+footprint edge, and a one-hot region label (NL, DE, JP). The region channel means the task is not footprint and
+height alone; a deployment has to choose a region. The network is a three-level U-Net of base width 64 (3{,}368{,}576
+parameters), trained with cross-entropy over footprint cells, AdamW (learning rate $3\times10^{-4}$, weight decay
+$10^{-4}$), batch 64 and random dihedral augmentation for 40 epochs, about 16 minutes on one A100. The checkpoint is
+chosen on 1{,}000 validation buildings (epoch 26).
+
+\subsection{Decoding}
+The per-cell posterior is decoded either by its most probable depth (\emph{mode}) or by its median. The mode was the
+pre-registered reading. When most cells are individually more likely to be uncarved, the mode carves too little;
+the median of the same posterior corrects this. Because the median decode was introduced after seeing the mode
+result, we report both.
+
+\subsection{From prediction to program}
+The network outputs a height field, not a program. To obtain one, the fitter of Section~\ref{sec:recovery} is run on
+the predicted field as if it were a target (\emph{fitted}). This returns typed operations and also removes
+implausible local carving. We also trained heads that predict operation assignment, type and plane parameters
+directly; no variant passed our bar, mainly through collapse onto one operation type.
+
+\subsection{Baselines and bar}
+\textbf{Extrusion} returns the blockout. \textbf{Mean roof} applies the corpus's average normalised roof profile.
+\textbf{Retrieval} takes the training building with the highest footprint IoU and transfers its height profile.
+The bar, committed before the first run, was: median \extra{} strictly below retrieval's on the same buildings, a
+degeneration rate no worse than retrieval's, and an output that actually differs from the input (overlap with the
+input below 0.98).
+
+%---------------------------------------------------------------------
+\section{Height-Field Results}\label{sec:results}
+\begin{table*}
+\caption{The 411 carve-needing held-out buildings. Medians with 95\% bootstrap intervals (5{,}000 resamples);
+degeneration is the share of buildings with $\missing \ge 0.15$. Lower is better except IoU. Recovery rows see the
+target and bound what the representation can do.}
+\label{tab:main}
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+method & \missing & \extra{} [95\% CI] & volumetric IoU [95\% CI] & degeneration [95\% CI] \\
+\midrule
+\multicolumn{5}{@{}l}{\textit{no learned model}}\\
+extrusion & 0.0000 & 0.2308 [0.217, 0.254] & 0.8125 [0.797, 0.822] & 0.0000 \\
+mean roof & 0.0135 & 0.1369 [0.118, 0.157] & 0.8640 [0.852, 0.878] & 0.0000 \\
+retrieval (34{,}909) & 0.0257 & 0.1031 [0.089, 0.124] & 0.8355 [0.824, 0.849] & 0.1582 [0.124, 0.195] \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textit{generated from footprint, height and region}}\\
+height field, mode (pre-registered) & 0.0090 & 0.1178 [0.102, 0.131] & 0.8682 [0.858, 0.877] & 0.0316 [0.017, 0.049] \\
+height field, median & 0.0385 & 0.0603 [0.054, 0.070] & 0.8948 [0.887, 0.904] & 0.0268 [0.012, 0.044] \\
+height field, median, fitted program & 0.0280 & 0.0807 [0.073, 0.096] & 0.8897 [0.882, 0.897] & 0.0049 [0.000, 0.012] \\
+\addlinespace
+\multicolumn{5}{@{}l}{\textit{recovery (fits the target)}}\\
+program, $K=4$, greedy & 0.0000 & 0.0007 & 0.9993 & 0.0000 \\
+program, $K=16$, greedy & 0.0000 & 0.0000 & 1.0000 & 0.0000 \\
+\bottomrule
+\end{tabular}
+\end{table*}
+
+\subsection{Against the baselines}
+No row of Table~\ref{tab:main} is best on every column. Extrusion removes nothing and leaves the most surplus. The
+mode decode removes the least real volume of any learned or copied arm but leaves more surplus than retrieval, so it
+does not meet the pre-registered bar (0.1178 against 0.1031). The median decode leaves the least surplus (58\% of
+retrieval's) and has the highest IoU, at the price of the most removed volume. The fitted program sits between the
+two decodes on surplus, returns editable operations and destroys the fewest buildings among the arms that carve.
+The median decode and the fitted program were introduced after the mode result was seen.
+
+Retrieval's high degeneration is structural. It copies a real roof, which is crisp and planar, but a roof borrowed
+from a look-alike footprint sometimes cuts deep into this building (65 of 411, against 11 for the generator).
+
+\textbf{Per building.} Averages can hide who wins. Paired against retrieval on the same buildings, the median decode
+has lower surplus on 65.2\% (higher on 32.6\%) and higher IoU on 72.7\%. It has \emph{higher} \missing{} than
+retrieval on 56.0\%: the generator trades a little more removed volume on many buildings for far fewer
+catastrophes. The fitted program wins on surplus on 58.6\% and on IoU on 73.0\%.
+
+\begin{figure}
+\centering
+\begin{tikzpicture}
+\begin{axis}[width=\columnwidth, height=4.4cm, xlabel={surplus (\extra)}, ylabel={share of buildings at or below},
+  xmin=0, xmax=0.6, ymin=0, ymax=1, legend pos=south east, legend style={font=\scriptsize},
+  legend cell align=left, tick label style={font=\footnotesize}, label style={font=\footnotesize}]
+\addplot[thick, gray] coordinates {(0.0200,0) (0.0358,0.05) (0.0569,0.1) (0.1165,0.2) (0.1584,0.3) (0.2004,0.4) (0.2308,0.5) (0.2735,0.6) (0.3118,0.7) (0.3812,0.8) (0.4792,0.9) (0.5956,0.95) (0.9213,0.99)};
+\addplot[thick, red, dashed] coordinates {(0,0) (0.0019,0.05) (0.0057,0.1) (0.0221,0.2) (0.0444,0.3) (0.0680,0.4) (0.1031,0.5) (0.1416,0.6) (0.1984,0.7) (0.2745,0.8) (0.3631,0.9) (0.4643,0.95) (0.8270,0.99)};
+\addplot[thick, blue] coordinates {(0,0) (0.0013,0.05) (0.0060,0.1) (0.0175,0.2) (0.0303,0.3) (0.0460,0.4) (0.0603,0.5) (0.0873,0.6) (0.1189,0.7) (0.1639,0.8) (0.2323,0.9) (0.3165,0.95) (0.6422,0.99)};
+\addplot[thick, blue, dotted] coordinates {(0,0) (0.0027,0.05) (0.0091,0.1) (0.0290,0.2) (0.0443,0.3) (0.0639,0.4) (0.0807,0.5) (0.1112,0.6) (0.1428,0.7) (0.1872,0.8) (0.2557,0.9) (0.3390,0.95) (0.6959,0.99)};
+\legend{extrusion, retrieval, {height field, median}, fitted program}
+\end{axis}
+\end{tikzpicture}
+\caption{Cumulative distribution of surplus over the 411 carve-needing buildings (quantiles joined by lines; the
+axis is cut at 0.6). Retrieval and the generator are close on the easiest fifth of buildings. The generator's gain
+is in the middle and the tail.}
+\label{fig:cdf}
+\end{figure}
+
+Figure~\ref{fig:cdf} shows where the difference lies. Both learned and copied roofs solve the easiest buildings
+equally well; they separate from the median upwards, where retrieval's borrowed profile fits progressively worse.
+
+\textbf{Flat buildings.} On the 303 flat buildings the median surplus and IoU of every height-field arm are those of
+the blockout. The mean-roof baseline, which cannot abstain, removes 9.4\% of their volume.
+
+\subsection{By region}
+\begin{table}
+\caption{Carve-needing buildings by region: median \extra{} / median IoU / degeneration.}
+\label{tab:region}
+\centering\small
+\begin{tabular}{@{}lcc@{}}
+\toprule
+method & Netherlands ($n=227$) & Germany ($n=184$) \\
+\midrule
+extrusion & .249 / .801 / .000 & .218 / .821 / .000 \\
+retrieval & .103 / .823 / .212 & .104 / .852 / .092 \\
+height field, median & .091 / .864 / .022 & .049 / .917 / .033 \\
+fitted program & .112 / .870 / .004 & .064 / .909 / .005 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The pooled margin is carried by German buildings (Table~\ref{tab:region}). On Dutch buildings the generator's
+surplus is only slightly below retrieval's, and the fitted program's is slightly above it. Its advantage there is in
+IoU and, above all, in not destroying buildings. No claim can be made for Japan.
+
+\subsection{Retraining noise}
+A second training run that differed only in seed gave median surplus 0.0685 against 0.0603, IoU 0.8940 against
+0.8948 and degeneration 0.0243 against 0.0268. Seed variation in \extra{} (0.008) is thus comparable to the width of
+one side of its bootstrap interval. Both runs remain well below retrieval.
+
+\subsection{What the output looks like}
+\begin{figure*}
+\centering
+\includegraphics[width=0.66\textwidth]{figures/fig_ladder.png}\\[-6pt]
+{\footnotesize\makebox[0.165\textwidth]{real building}\makebox[0.165\textwidth]{extrusion}%
+\makebox[0.165\textwidth]{retrieval}\makebox[0.165\textwidth]{height field (median)}}
+\caption{One held-out building under each method. The generator recovers the pitched sides but not a clean ridge.}
+\label{fig:ladder}
+\end{figure*}
+Numbers and appearance disagree in one respect. The generator removes about the right amount of volume but shapes it
+as a rounded mound where the real roof is planes meeting at a ridge (Figure~\ref{fig:ladder}). The fitted program
+does not repair this: the median share of planar operations in a decomposition of the output falls from 0.20 to 0.00
+after fitting, against 0.50 for real buildings. Fitting is a safety step, lowering degeneration about fivefold at the
+cost of 0.02 surplus, not a roof-form step. We tried three amplitude statistics as automatic measures of roof form
+and none separated mounds from planes; this remains the clearest open quality problem.
+
+\newcommand{\mapsheader}{{\scriptsize\makebox[0.14\textwidth]{real}\makebox[0.14\textwidth]{extrusion}%
+\makebox[0.14\textwidth]{mean roof}\makebox[0.14\textwidth]{retrieval}\makebox[0.14\textwidth]{height field, mode}%
+\makebox[0.14\textwidth]{height field, median}}}
+\begin{figure*}
+\centering
+\mapsheader\\
+\includegraphics[width=0.84\textwidth]{figures/maps_representative.png}
+\caption{Representative held-out buildings in plan view. Each method shows height (left; dark red is uncarved) and
+surface normals (right; one flat colour is one plane, a smooth rainbow is a mound). Where the roof is a simple
+two-pitch form (bottom row) the median decode finds both planes. On the others it produces rings around a raised
+centre, a flat top with softened edges, or very little form.}
+\label{fig:maps}
+\end{figure*}
+
+\subsection{Failure cases}
+Figure~\ref{fig:maps} shows typical behaviour; the worst cases are mono-pitches that fall almost to the ground and
+mostly low buildings with one tall strip. Three failure patterns recur. First,
+\emph{mounding}: when the ridge direction is ambiguous, a per-cell classifier averages over the possibilities and the
+median of each cell yields concentric rings. Second, \emph{orientation}: a mono-pitch can fall towards any edge, and
+the conditioning does not say which. Third, \emph{extreme height variation}: where one small part of a building is
+tall and sets $H$, almost the whole footprint must be carved deeply, which the model rarely attempts. The first two appear to be
+consequences of predicting one answer from an under-determined input, so a sampler over coherent roof hypotheses is a
+more promising remedy than a larger classifier.
+
+%---------------------------------------------------------------------
+\section{Volumetric and Compositional Approaches}\label{sec:negative}
+These approaches work on the volume or on parts. Most predate the height-field network. Populations differ between subsections, so their numbers are not comparable with each other unless stated.
+
+\subsection{Footprint conditioning and the transform idea}\label{sec:sdfusion}
+Early work conditioned an SDFusion-style latent diffusion model~\cite{cheng2023sdfusion} on the footprint. Supplying
+it as a 3D volume rather than a 2D image reduced mean Chamfer distance from 0.3313 to
+0.1068~\cite{simhadri2025generativetowns} (not re-measured for this paper). Sampling from pure noise still failed at
+our data scale. Following SDEdit~\cite{meng2022sdedit}, we then noised a crude blockout part-way and denoised it.
+On 27 buildings never seen in training, median footprint IoU rose from 0.304 (from noise) to 0.607, while median
+volume IoU stayed near zero (0.032 to 0.054). The same operator applied to a user's sculpt acts as an edit, but
+higher noise strengths melt sharp forms (Figure~\ref{fig:sdedit}).
+
+\begin{figure}
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_sdedit_crop.png}
+\caption{Partial-noise editing. From left: a real building, the same building with a sketched tower, and the
+denoised result at strengths 0.0, 0.4 and 0.6. Low strength changes little; higher strength rounds the roof and
+distorts the tower.}
+\label{fig:sdedit}
+\end{figure}
+
+\subsection{Composing detail instead of generating it}\label{sec:compose}
+We hypothesised that detail should be retrieved from real architectural elements and composed, rather than
+synthesised. A pre-registered comparison on 277 buildings required composition to match a monolithic generator on
+massing \emph{and} beat it on detail realism. Composition had higher footprint IoU (0.472 against 0.390) but much
+lower volume IoU (0.093 against 0.379) and worse FID (143.7 against 116.2; unreliable at this sample
+size~\cite{parmar2022cleanfid}). The test failed. Its footprint comparison is also confounded, since the
+composition arm's massing stage had been trained on 224 of the 277 buildings. We draw no conclusion about
+composition from it.
+
+\subsection{Dense-volume and latent-set diffusion}\label{sec:dense}
+A dense-grid conditional model (947M parameters) passed a solidity gate after retraining on real massing only. A
+latent-set model in the style of 3DShape2VecSet~\cite{zhang2023shape2vecset} over Dora latents~\cite{chen2024dora}
+(49.4M parameters) was built to obtain crisper surfaces. On the 411 buildings of Table~\ref{tab:main} both are far
+worse than doing nothing (Table~\ref{tab:records}).
+
+\begin{table}
+\caption{Earlier diffusion models on the same 411 buildings as Table~\ref{tab:main}. \emph{Input overlap} near 1
+means the model returned what it was given.}
+\label{tab:records}
+\centering\small
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+model & \extra & IoU & input overlap & degen. \\
+\midrule
+extrusion (input) & 0.2308 & 0.8125 & 1.000 & 0.000 \\
+dense grid & 0.7152 & 0.5192 & -- & 0.163 \\
+latent set, strength 0.5 & 0.2357 & 0.7736 & 0.985 & 0.124 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure*}
+\centering
+\includegraphics[width=0.64\textwidth]{figures/fig_a2_crop.png}
+\caption{Latent-set diffusion after pair training, on two buildings. Columns: real building, extruded input,
+projections at strengths 0.5 and 0.65, and the dense-grid model. Low strength adds debris; higher strength destroys
+the building.}
+\label{fig:a2}
+\end{figure*}
+
+We investigated the cause in stages, and each fix was real but insufficient.
+\begin{itemize}
+\item \textbf{Codec.} A frozen encode--decode round trip made surfaces 2.4 times rougher than ground truth
+(0.0098 against 0.0040).
+\item \textbf{Output correction.} Refiners on the signed distance field, and then on the latent, stopped at the same
+roughness of about 0.0047. Reducing latent error fourfold barely changed decoded surfaces.
+\item \textbf{Pair training.} Training blockout-to-real pairs removed the slat artefacts of the first model but
+still degraded its input, from 0.840 to 0.611 IoU on 16 buildings (Figure~\ref{fig:a2}).
+\item \textbf{Token order.} Blockout and real latents listed their tokens in unrelated orders, which had corrupted
+the pair objective. After aligning them, a pre-registered $2\times2$ retraining still did not open a usable
+strength band: on all 714 held-out buildings, degeneration ranged from 6\% to 20\% across the four arms.
+\item \textbf{Decoded-surface loss.} It helped on 29 of 48 buildings and hollowed the other 19 (IoU 0.353), a
+bimodality that the median concealed.
+\end{itemize}
+A dense grid and a token set, with different codecs, objectives and sizes, ended in similar failures. The data
+explains part of it. About a quarter of the training pair steps have a zero correction, so
+copying the input is often optimal. And the object to be predicted is two-dimensional while both models
+searched a three-dimensional space. Moving the output to a height field changed the outcome with a network more
+than ten times smaller than the latent-set model. This comparison changes representation, loss and model together,
+so it does not isolate which of them matters.
+
+\subsection{Whole-volume voxel editing}\label{sec:wholevol}
+A height field cannot express overhangs or voids. A parallel route proposes to correct a generated volume voxel by
+voxel under a hard validity contract, with success and stop criteria fixed in advance. It has a design and an editor
+prototype but no result, and we list it for completeness.
+
+\subsection{Scaling the corpus}
+BuildingWorld adds about 1.5 million buildings from further cities. Retraining the height-field network with it did
+not harm the original held-out set, but on 24{,}464 new held-out buildings it failed every roof-form floor: its
+predictions were nearly all flat, losing to nearest-neighbour copying on that measure. A region-free retraining of
+the latent-set source on the larger corpus tripped a pre-registered guard and was not adopted. No result in this
+paper uses BuildingWorld for training.
+
+%---------------------------------------------------------------------
+\section{Editing and System}\label{sec:editing}
+We have two editors. They differ in what the thing being edited is.
+
+\subsection{Edit engine}
+An editable building is a base envelope plus a list of operations with stable identifiers. Operations can be added,
+undone, deleted and replayed, and recovered or fitted programs can be loaded into it. The compiled result passes
+containment and solidity checks before it is accepted.
+
+\subsection{Is an edit local?}
+Editability needs more than a program: changing one part should leave the rest alone. We probed this with 461
+synthetic box gestures on 40 buildings, re-fitting the program after each. The validity checks held in all cases,
+but only 31.7\% (95\% interval 27.5--35.8\%) of edits stayed local. The failures come from the search reallocating
+operations elsewhere on the building, not from running out of budget. Programs that are accurate are therefore not
+yet stable under editing, which is the most important gap between this work and a usable tool.
+
+\subsection{Sculpting the solid}\label{sec:sculptor}
+The \emph{SDF Sculptor} edits a building as a signed distance field rather than as a program. A user generates a base
+building, places a primitive (box, sphere, cylinder, cone, gable, hip or rounded box) to add or carve with a smooth
+blend, and moves, resizes or rotates it with on-screen handles. \emph{Make it architecture} then reads the placed
+mass and replaces it with a typed construction such as a window, door, dormer, chimney, balcony, tower or wing. The
+type comes mainly from geometric rules on shape and position, which a learned part planner can override for some
+classes; some part types are filled with geometry retrieved from BuildingNet. \emph{Re-roll} samples another variant,
+and the result exports as a mesh. Figure~\ref{fig:sculptor} shows one session, and the accompanying video
+(\texttt{demo\_town\_arms\_sculptor.mp4}) shows it live next to the town editor and the side-by-side generator view.
+
+\begin{figure*}
+\centering
+\includegraphics[width=0.9\textwidth]{figures/fig_sculptor.png}\\[-2pt]
+{\footnotesize\makebox[0.177\textwidth]{(a) base building}\makebox[0.177\textwidth]{(b) carve a box}%
+\makebox[0.177\textwidth]{(c) add a mass}\makebox[0.177\textwidth]{(d) made into architecture}%
+\makebox[0.177\textwidth]{(e) re-rolled}}
+\caption{Editing with the SDF Sculptor, frames from the video. The base building comes from the procedural recipe
+source, not from the height-field network. Facade treatment appears with the composed result, and the added roof
+mass keeps some surface artefacts.}
+\label{fig:sculptor}
+\end{figure*}
+
+This is direct evidence that a generated solid can be edited interactively: material is added and removed where the
+user points, and the massing elsewhere stays put unless the user asks for a regeneration. The composed preview does
+lay a facade treatment over the whole building, so locality holds for shape, not for surface detail.
+An automated suite drives the same requests as the buttons: in the latest of two runs for this paper, 18 of 19 flows passed. Base
+volumes are preserved bit for bit when only details are added, and a localized re-mould leaves the volume outside
+the edit unchanged. The failing flow, re-aligning existing details, needs a trained model whose file and training
+data have since been lost. The photoreal render failed once in the first run and passed in the second. It is a demonstration and a functional test, not a user study, and it says nothing about design quality.
+The two editors complement each other. Sculpting is local by construction but stores a volume and a list of
+primitives, with no guarantee of a compact program. The operation editor keeps a compact program, but locality is
+lost when the fitter is asked to re-derive it after an edit.
+
+\subsection{Several buildings at once}
+A bias that coordinates a block of buildings (shared height rhythm or roof family) preserved validity in 330 of 330
+building--condition checks on 55 footprints from two real places, starting from placeholder massing. This tests that
+coordination does not break solids, not that the blocks look better.
+
+\subsection{Interactive service}
+A web service takes footprints, drawn or extracted from a map image, and streams generated massing to a 3D view.
+It offers the height-field decodes, retrieval, the latent-set model and plain extrusion side by side. In a check of
+a single L-shaped footprint all seven options returned a mesh; the height-field median decode ran in 0.12\,s and the
+latent-set model in 8.7\,s, the latter returning its input almost unchanged. The service returns vertices and faces
+only. Neither the predicted nor the fitted program reaches the client, so buildings generated there cannot yet be
+edited by operation. Connecting them requires agreeing on who owns the program state, how regions split into
+polygons and how identifiers persist.
+
+\subsection{Towns}
+\begin{figure}
+\centering
+\includegraphics[width=\columnwidth]{figures/fig_teaser.png}
+\caption{Town-scale output from an earlier, parameterised style-recipe generator, not from the height-field model:
+footprints with assigned styles (left) and extruded buildings (right).}
+\label{fig:town}
+\end{figure}
+An earlier branch of the system predicts parameters of hand-written style recipes and places the results on
+OpenStreetMap footprints (Figure~\ref{fig:town}). It demonstrates the pipeline shape, from map tile to scene, but we
+have not evaluated it and it is independent of the results in Section~\ref{sec:results}.
+
+\subsection{Block-by-block construction}\label{sec:blocks}
+A newer, separate line builds a building from discrete blocks and learns which placements are plausible. A learned
+validator ranked real next placements above altered ones with AUC 0.822 on 2{,}400 held-out buildings, against 0.751
+for a feature baseline. Buildings produced by searching against it remained easy to tell apart from real ones
+statistically, yet a single rater accepted 19 of 20 as plausible (random-placement control: 10 of 20). With one
+rater and 20 footprints this is an early observation, not a user study.
+
+%---------------------------------------------------------------------
+\section{Discussion}
+\subsection{What each approach is suited to}
+The choice depends on what is wanted. For accurate blockout massing with a compact, inspectable description, the
+height field and its programs have the most evidence. For shapes outside a height field, or for a user who wants to
+push and pull a solid, the sculptor and the volumetric representations are the relevant ones, at the cost of
+compactness. Block-by-block construction offers a record of how a building was assembled, with early evidence only.
+Measuring the corpus changed how we judged all of them: with a strong do-nothing baseline, IoU alone would rank a
+model that returns its input above useful ones, so we separate removed from remaining volume and count destroyed
+buildings.
+
+\subsection{Limitations}
+\begin{itemize}
+\item \textbf{Data.} Roof geometry comes from two countries. The Japanese rows are flat and remain in training and
+retrieval, which should be corrected and the models retrained.
+\item \textbf{Resolution and scope.} At $64^3$ there are no courtyards, passages or overhangs to learn, and the
+output is a massing blockout without facades.
+\item \textbf{Roof form.} Generated roofs are rounded.
+\item \textbf{Selection.} The median decode was introduced after the pre-registered one missed the bar. The held-out
+set has been used for many decisions over the project, so it is no longer a clean test set; a region- and
+tile-stratified split exists (26{,}064 / 2{,}592 / 7{,}120) but the comparison has not yet been run on it.
+\item \textbf{Conditioning.} The model needs a region label.
+\item \textbf{Editing.} Locality fails, and the service does not return programs.
+\item \textbf{Perception.} We have no user study of massing quality.
+\end{itemize}
+
+\subsection{Next steps}
+In order of expected value: repair or remove the Japanese data and retrain; run the five-method comparison on the
+stratified split; predict piecewise-planar roofs or fit with a ridge-aware vocabulary; make re-fitting preserve
+untouched operations; return programs from the service; and measure with users whether edited results are usable.
+
+\subsection{Threats to validity}
+\textbf{One rater, no independent judge of form.} Acceptance of the blockout appearance rests on one person's
+judgment. \textbf{Voxel-scale measures.} All volume measures are taken on the $64^3$ grid, so they cannot see
+differences finer than a voxel, whose size in metres varies with the size of the building. \textbf{Baseline
+strength.} Retrieval uses footprint overlap only; a retrieval method that also used height or neighbourhood would
+likely be stronger. \textbf{Representation bias.} The corpus being a height field may partly reflect how LoD2
+models are produced, by extruding footprints under fitted roof planes, rather than how buildings are.
+
+\subsection{Reproducibility}
+The held-out identifiers are fixed in a committed file, the shipped checkpoint records its objective, width and
+epoch, and one command scores every arm in Table~\ref{tab:main}. All numbers in Tables~\ref{tab:recovery},
+\ref{tab:main} and~\ref{tab:region} are recomputed from per-building records by a script distributed with the paper
+source. Re-scoring the shipped checkpoint reproduced the previously recorded values exactly. Numbers in
+Section~\ref{sec:negative} come from dated experiment records and were not all re-run.
+
+%---------------------------------------------------------------------
+\section{Conclusion}
+We described every approach we built for turning footprints into editable buildings. The height-field network and
+its fitted programs have the most quantitative support for massing; the volumetric models can express more but, as
+tested here, stayed close to their input or damaged it; composition and block-by-block construction remain open; and
+the SDF Sculptor shows that a building can be edited directly as a solid. What is missing is the combination:
+generated roofs are soft, program edits are not local, the sculptor works on recipe buildings rather than network
+output in our demonstration, and the town service returns meshes only.
+
+\label{bodyend}
+\begin{acks}
+3D BAG data \copyright{} 3DBAG by tudelft3d and 3DGI. Data source for Japan: Project PLATEAU by MLIT.
+\end{acks}
+
+\bibliographystyle{ACM-Reference-Format}
+\bibliography{refs}
+\end{document}

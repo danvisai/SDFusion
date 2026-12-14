@@ -24,6 +24,7 @@ import json
 import os
 import sys
 import time
+import urllib.error
 import urllib.request
 
 import numpy as np
@@ -38,7 +39,11 @@ ROWS, PANELS = [], []
 def post(path, body, timeout=900):
     req = urllib.request.Request(URL + path, data=json.dumps(body).encode(),
                                  headers={"Content-Type": "application/json"})
-    return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    try:
+        return json.loads(urllib.request.urlopen(req, timeout=timeout).read())
+    except urllib.error.HTTPError as e:
+        # the server's reason (e.g. a missing weight file) is in the body, not the status line
+        raise RuntimeError(f"{path} -> {e.code}: {e.read().decode(errors='replace')[:300]}") from e
 
 
 def vol(b64, res=64):
@@ -74,8 +79,8 @@ def case(name, fn, retry=False):
             if retry and attempt == 0:
                 print(f"  retry {name:44s} {type(e).__name__}: {str(e)[:80]}")
                 continue
-            ROWS.append((name, "ERROR", f"{type(e).__name__}: {str(e)[:90]}", f"{time.time()-t:.1f}s"))
-            print(f"  ERROR {name:44s} {type(e).__name__}: {str(e)[:100]}")
+            ROWS.append((name, "ERROR", f"{type(e).__name__}: {str(e)[:300]}", f"{time.time()-t:.1f}s"))
+            print(f"  ERROR {name:44s} {type(e).__name__}: {str(e)[:300]}")
             return
 
 

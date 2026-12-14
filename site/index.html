@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Towns</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<h1>Generative Towns</h1>
+<p class="sub">From building footprints to editable massing: a study of several approaches<br>
+Danvi Simhadri, Jeffery Kesselman, Dr. Nandhini Giri - Purdue University, Computer Graphics Technology</p>
+<div class="links">
+  <a class="main" href="demo/">Try the demo</a>
+  <a href="paper/gentowns.pdf">Paper (draft, PDF)</a>
+  <a href="#video">Video</a>
+  <a href="https://github.com/danvisai/SDFusion">Code</a>
+  <a href="#weights">Weights</a>
+</div>
+
+<p>Building footprints are plentiful; 3D buildings are still mostly made by hand. We study how to generate a building
+from its footprint in a form a user can still edit. The approaches below answer different questions and were measured
+with different tests, so they are presented side by side rather than ranked. None yet delivers generation, clean roofs
+and stable editing together.</p>
+
+<h2 id="video">Video</h2>
+<video controls preload="metadata" poster="img/video_poster.jpg" src="media/demo_town_arms_sculptor.mp4"></video>
+<p class="hint">Three panels: drawing or importing a town, comparing generators on one footprint, and editing a building
+as a solid in the SDF Sculptor. The sculptor's base building comes from the procedural recipe generator.</p>
+
+<h2>Editing with the SDF Sculptor</h2>
+<figure><img src="img/fig_sculptor.png" alt="Five stages of one sculpting session">
+<figcaption>Base building, carve a box, add a mass, turn it into architecture, re-roll.</figcaption></figure>
+
+<h2>The approaches</h2>
+<div class="scroll"><table>
+<tr><th>Approach</th><th>What it gives you</th><th>Evidence so far</th><th>Limits</th></tr>
+<tr><td>Extrusion, mean roof, retrieval</td><td>Bounds and baselines</td><td>411 held-out buildings</td><td>Retrieval destroys 16% of them</td></tr>
+<tr><td>Height-field network</td><td>Carved massing from footprint, height, region</td><td>411 buildings, two decodes</td><td>Rounded ridges; small margin on Dutch buildings</td></tr>
+<tr><td>Program fitter and edit engine</td><td>Typed operations: add, undo, delete</td><td>Recovery on 411 buildings</td><td>Edits are often not local</td></tr>
+<tr><td>Footprint diffusion and partial-noise editing</td><td>Volume generation and re-noise editing</td><td>Thesis results; 27 unseen buildings</td><td>High noise melts sharp forms</td></tr>
+<tr><td>Detail composition</td><td>Parts retrieved from real elements</td><td>277-building comparison</td><td>Test failed and was confounded</td></tr>
+<tr><td>Dense-volume and latent-set diffusion</td><td>Full volumes, beyond height fields</td><td>411 and 714 buildings</td><td>Near-copies or damages the input</td></tr>
+<tr><td>Whole-volume voxel editor</td><td>Overhangs and voids (planned)</td><td>Design and prototype</td><td>No result yet</td></tr>
+<tr><td>SDF Sculptor</td><td>Add, carve and re-interpret a solid</td><td>18 of 19 flow tests; video</td><td>Not a user study</td></tr>
+<tr><td>Block-by-block construction</td><td>Building assembled piece by piece</td><td>Validator AUC 0.82; one rater</td><td>Early</td></tr>
+</table></div>
+
+<h2>Height-field results</h2>
+<p>On 411 held-out buildings that need carving. Medians; degeneration is the share that lose at least 15% of real
+volume. Lower is better except IoU.</p>
+<div class="scroll"><table>
+<tr><th>Method</th><th>Removed (missing)</th><th>Surplus (extra)</th><th>Volume IoU</th><th>Degeneration</th></tr>
+<tr><td>Extrusion</td><td>0.000</td><td>0.231</td><td>0.813</td><td>0.0%</td></tr>
+<tr><td>Mean roof</td><td>0.014</td><td>0.137</td><td>0.864</td><td>0.0%</td></tr>
+<tr><td>Retrieval</td><td>0.026</td><td>0.103</td><td>0.836</td><td>15.8%</td></tr>
+<tr><td>Network, most likely (pre-registered)</td><td>0.009</td><td>0.118</td><td>0.868</td><td>3.2%</td></tr>
+<tr><td>Network, median</td><td>0.039</td><td>0.060</td><td>0.895</td><td>2.7%</td></tr>
+<tr><td>Network, median, fitted program</td><td>0.028</td><td>0.081</td><td>0.890</td><td>0.5%</td></tr>
+</table></div>
+<p class="hint">The median decode was introduced after the pre-registered one missed its target. The Japanese training
+data holds no roof geometry, so these roof results rest on Dutch and German buildings.</p>
+
+<h2>Pictures</h2>
+<figure><img src="img/fig_ladder.png" alt="One building: real, extrusion, retrieval, network">
+<figcaption>Real building, extrusion, retrieval, height-field network.</figcaption></figure>
+<figure><img src="img/maps_representative.png" alt="Roof height and normals for several buildings and methods">
+<figcaption>Plan views. Columns: real, extrusion, mean roof, retrieval, network (most likely), network (median).</figcaption></figure>
+<figure><img src="img/fig_sdedit_crop.png" alt="Partial-noise editing at three strengths">
+<figcaption>Partial-noise editing: real building, sketched tower, denoised at strengths 0.0, 0.4 and 0.6.</figcaption></figure>
+<figure><img src="img/fig_a2_crop.png" alt="Latent-set diffusion failures">
+<figcaption>Latent-set diffusion: real, extruded input, two strengths, dense-volume model.</figcaption></figure>
+<figure><img src="img/fig_teaser.png" alt="Town layout and extruded town">
+<figcaption>Town-scale output from an earlier style-recipe generator, not from the height-field network.</figcaption></figure>
+
+<h2>Using the repository</h2>
+<pre><code>git clone https://github.com/danvisai/SDFusion.git
+cd SDFusion
+# Python 3.9 with CUDA; package versions are pinned in requirements-frozen.txt
+python3.9 -m venv sdfusion
+./sdfusion/bin/pip install torch==2.8.0 --index-url https://download.pytorch.org/whl/cu126
+./sdfusion/bin/pip install -r requirements-frozen.txt --extra-index-url https://download.pytorch.org/whl/cu126
+
+# Put the weights under weights/ (see below), then:
+P="env -u LD_PRELOAD -u LD_LIBRARY_PATH ./sdfusion/bin/python"
+
+# Town editor and generator comparison (/arms). Forward both ports if remote.
+$P -m uvicorn scripts.server.footprint_extract_service:app --port 8766
+$P -m uvicorn scripts.server.town_generate_service:app --port 8767
+
+# SDF Sculptor: open /sculpt.html
+$P -m uvicorn scripts.server.inference_service:app --port 8099</code></pre>
+<p>The training corpus is not in the repository; the ingest scripts rebuild it from the national sources. The
+<a href="https://github.com/danvisai/SDFusion/blob/main/docs/PROJECT_GUIDE.md">project guide</a> explains every
+component, how data flows between them and where to look for each task.</p>
+
+<h2 id="weights">Weights</h2>
+<p>The browser demo ships with the 13 MB height-field model. The other weights are being prepared for Hugging Face.</p>
+
+<h2>Credits</h2>
+<p class="hint">Built on <a href="https://github.com/yccyenchicheng/SDFusion">SDFusion</a>. 3D BAG data &copy; 3DBAG by
+tudelft3d and 3DGI (CC BY 4.0). Data source for Japan: Project PLATEAU by MLIT (CC BY 4.0). German data: North
+Rhine-Westphalia LoD2 (dl-de/zero-2-0).</p>
+</main>
+</body>
+</html>

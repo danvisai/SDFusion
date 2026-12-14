@@ -28,6 +28,7 @@
 \usepackage{stfloats}
 
 \setlength{\tabcolsep}{3pt}
+\setlength{\emergencystretch}{1.5em}
 \renewcommand{\arraystretch}{1.05}
 \captionsetup{skip=2.5pt}
 \settopmatter{printfolios=false, printacmref=false}
@@ -168,7 +169,7 @@ Four parts, each handing a defined output to the next.
 \textbf{Data: real buildings to learn from and be judged against.} We use real LoD2 geometry from
 3D BAG~\cite{peters20223dbag} (Netherlands, 11{,}776 buildings) and CityGML tiles from NRW (Germany,
 12{,}000) and PLATEAU (Japan, 12{,}000), in a shared 64$^3$ signed-distance / footprint / height
-schema, an order of magnitude past the usual labelled corpus~\cite{selvaraju2021buildingnet}. The outcome is a frozen 35{,}776-building corpus with a pinned 714-building held-out set that training never reads; 34{,}909 others train the model and feed retrieval.
+schema, an order of magnitude past the usual labelled corpus~\cite{selvaraju2021buildingnet}. The outcome is a frozen 35{,}776-building corpus with a pinned 714-building held-out set that training never reads; 34{,}909 usable others train the model and feed retrieval.
 
 \textbf{Representation: a building as a short program.} The objective is a description compact enough
 to predict and structured enough to edit: a height field (building height above each footprint cell)
@@ -195,8 +196,8 @@ trained on real buildings learns what buildings generally look like (a \emph{lea
 Giving it the footprint as a 3D volume, not a 2D image, cut mean Chamfer distance roughly 3$\times$ (0.3313 $\to$ 0.1068).
 
 \textbf{Phase B: how should the prior be used?} Generating from pure noise fails at our data scale, so we
-add partial noise to a crude blockout and let the prior denoise it toward a realistic building. Median footprint IoU roughly doubled (0.30 $\to$ 0.61) and held at 277 buildings
-(massing IoU 0.472 against 0.390). This is the 3D analogue of SDEdit~\cite{meng2022sdedit}, and the
+add partial noise to a crude blockout and let the prior denoise it toward a realistic building. On 27 unseen buildings, median footprint IoU roughly doubled (0.30 $\to$ 0.61) against sampling
+from pure noise. This is the 3D analogue of SDEdit~\cite{meng2022sdedit}, and the
 \emph{same} operator applied to a user's sculpt is the edit. It recovered massing, not part-by-part editability.
 
 \textbf{Phase C: is the output space the limit?} Dense-grid and latent-set routes hit one accuracy
@@ -210,14 +211,15 @@ Recovery reaches \textbf{3D IoU 0.9826} on a four-operation budget and \textbf{0
 (Fig.~\ref{fig:heightmap}). The learned generator clears the retrieval bar on three axes at once: under
 \emph{two thirds} of retrieval's surplus (\texttt{extra} 0.0603 against 0.1031), degeneration on 2.7\%
 of buildings against 15.8\%, and a higher 3D IoU (0.8948 against 0.8355). Fusing the prediction back through the fitter trades a little surplus for 5.5$\times$ less degeneration (0.0268 $\to$ 0.0049). Qualitatively
-(Fig.~\ref{fig:ladder}) it recovers pitched form, and at town scale (Fig.~\ref{fig:site}) an
+(Fig.~\ref{fig:ladder}) it carves about the right volume but rounds off ridges,
+and at town scale (Fig.~\ref{fig:site}) an
 OpenStreetMap tile becomes 62 buildings with no manual modelling.
 
 
 \begin{table}[b]
 \centering\footnotesize
-\caption{All arms on the 411 carve-needing held-out buildings; lower is better for
-\texttt{missing}, \texttt{extra} and \emph{degen.} Recovery sees the target; generation sees only footprint and height.}
+\caption{Medians (\emph{degen.}: share), 411 carve-needing buildings; lower is better for
+\texttt{missing}, \texttt{extra}, \emph{degen.} Recovery sees the target; generation does not.}
 \label{tab:results}
 \begin{tabular}{@{}lccccc@{}}
 \toprule
@@ -230,7 +232,7 @@ corpus mean roof           & 0.0135 & 0.1369 & 0.0000 & 0.8640 & 100\% \\
 \addlinespace[2pt]
 \multicolumn{6}{@{}l}{\textit{generated from footprint and height}}\\
 \textcolor{ours}{\textbf{ours: height-field program}} & 0.0385 & \best{0.0603} & \best{0.0268} & \best{0.8948} & 100\% \\
-\textcolor{ours}{\textbf{\,\,+ fused through the fitter}} & --- & 0.0807 & \best{0.0049} & --- & --- \\
+\textcolor{ours}{\textbf{\,\,+ fused through the fitter}} & 0.0280 & 0.0807 & \best{0.0049} & 0.8897 & 100\% \\
 \addlinespace[2pt]
 \multicolumn{6}{@{}l}{\textit{recovery -- fits the target, bounds the representation}}\\
 program recovery, $K{=}4$  & 0.0000 & 0.0177 & 0.0000 & 0.9826 & 100\% \\
