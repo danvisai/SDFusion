@@ -149,7 +149,9 @@ recipe parameters. Detail uses `part_layout_planner.py`, `part_set_refiner.py`, 
 A newer line that builds a building block by block. `build_dataset.py`, `train_validator.py`, `validator.py`
 (judges whether a placement is plausible), `legal_mask.py`, `generate.py`, `policy.py`, `rl_policy.py`,
 `tournament_rl.py`, `preference_model.py`, `human_audit.py`, plus `arena_live.py`, `arena.html` and `rl.html` to
-watch runs. Records: `docs/wayfinding/voxel-placement/`. The validator passed its pilot; rewards built on it can be
+watch runs. The Space's `/voxel` page (`hf/space/voxel.py`)
+runs validator search on a drawn footprint; its video and figure are on the project page. Records:
+`docs/wayfinding/voxel-placement/`. The validator passed its pilot; rewards built on it can be
 exploited.
 
 ### 4.8 SDF Sculptor (editing a solid)

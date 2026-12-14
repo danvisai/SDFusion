@@ -27,13 +27,16 @@ with different tests, so they are presented side by side rather than ranked. Non
 and stable editing together.</p>
 
 <h2 id="video">See it working</h2>
-<p>Three short clips recorded from the running system. <a href="media/demo_town_arms_sculptor.mp4">Watch all three side by side</a> (2:41).</p>
+<p>Short clips recorded from the running system. <a href="media/demo_town_arms_sculptor.mp4">Watch the town, comparison and sculptor clips side by side</a> (2:41).</p>
 <h3>One footprint, every generator</h3>
 <figure><video controls muted playsinline preload="metadata" poster="img/poster_arms.jpg" src="media/arms.mp4" aria-label="Comparison of seven generators on one L-shaped footprint"></video>
 <figcaption>The same L-shaped footprint through the extrusion, four height-field variants, retrieval and latent-set diffusion (A2). Each panel says how much it differs from the extruded block: 1.000 means it changed nothing.</figcaption></figure>
 <h3>Editing with the SDF Sculptor</h3>
 <figure><video controls muted playsinline preload="metadata" poster="img/poster_sculptor.jpg" src="media/sculptor.mp4" aria-label="Sculpting a building: carve, add, make it architecture, re-roll"></video>
 <figcaption>Carve a box, add a mass, turn it into architecture and re-roll. The base building comes from the procedural recipe generator, not the height-field network.</figcaption></figure>
+<h3 id="voxel">Voxel placement</h3>
+<figure><video controls muted playsinline preload="metadata" poster="img/poster_voxel.jpg" src="media/voxel.mp4" aria-label="Buildings assembled block by block on L, U and T footprints"></video>
+<figcaption>A building assembled block by block on L, U and T shaped footprints. A learned validator picks each block from 64 legal candidates.</figcaption></figure>
 <h3>Drawing or importing a town</h3>
 <figure><video controls muted playsinline preload="metadata" poster="img/poster_town.jpg" src="media/town.mp4" aria-label="Footprints imported from a map and generated as a town"></video>
 <figcaption>Footprints are drawn or extracted from a map image, then generated one building at a time.</figcaption></figure>
@@ -62,8 +65,10 @@ and stable editing together.</p>
 <dl><dt>Takes</dt><dd>A building and shapes you place on it.</dd><dt>Does</dt><dd>Adds or carves solids, then reads each placed mass as a tower, dormer, balcony, window and so on, using mostly geometric rules, and rebuilds it as that part.</dd><dt>Gives</dt><dd>An edited solid you can export.</dd><dt>What happened</dt><dd>18 of its 19 automated flows pass. It has not been tested with users.</dd></dl>
 <figure><img src="img/fig_sculptor.png" alt="Five stages of one sculpting session">
 <figcaption>Base building, carve a box, add a mass, turn it into architecture, re-roll.</figcaption></figure>
-<h3>Block-by-block construction</h3>
-<dl><dt>Takes</dt><dd>A partly built building.</dd><dt>Does</dt><dd>Treats building as placing blocks in order, with a learned judge of which placement is plausible.</dd><dt>Gives</dt><dd>A build sequence.</dd><dt>What happened</dt><dd>The judge beats a simple baseline. Generated buildings are still easy to tell from real ones statistically.</dd></dl>
+<h3>Voxel placement</h3>
+<dl><dt>Takes</dt><dd>A footprint, a height and how much of the block to fill.</dd><dt>Does</dt><dd>Places cubes one at a time, inside the footprint and supported. A learned validator, trained to tell real build orders from altered ones, picks the best of several legal cubes at each step.</dd><dt>Gives</dt><dd>A building together with the order it was built in.</dd><dt>What happened</dt><dd>The validator ranks real next blocks above altered ones (AUC 0.82, baseline 0.75). Searching against it also games it: the results are easy to tell from real buildings statistically. <a href="#voxel">Watch it build</a>.</dd></dl>
+<figure><img src="img/fig_voxel.png" alt="An L-shaped building a third, two thirds and fully placed, and a jagged one placed at random">
+<figcaption>A third, two thirds and all of the blocks; right, the same rules without the validator.</figcaption></figure>
 <h3>Town pipeline</h3>
 <dl><dt>Takes</dt><dd>A map image or drawn footprints.</dd><dt>Does</dt><dd>Extracts footprints, generates each building and places them with site context.</dd><dt>Gives</dt><dd>A town scene you can export.</dd><dt>What happened</dt><dd>Runs end to end. It returns meshes only, so these buildings cannot yet be edited by operation.</dd></dl>
 <figure><img src="img/fig_teaser.png" alt="Town layout and extruded town">
@@ -80,7 +85,7 @@ and stable editing together.</p>
 <tr><td>Dense-volume and latent-set diffusion</td><td>Full volumes, beyond height fields</td><td>411 and 714 buildings</td><td>Near-copies or damages the input</td></tr>
 <tr><td>Whole-volume voxel editor</td><td>Overhangs and voids (planned)</td><td>Design and prototype</td><td>No result yet</td></tr>
 <tr><td>SDF Sculptor</td><td>Add, carve and re-interpret a solid</td><td>18 of 19 flow tests; video</td><td>Not a user study</td></tr>
-<tr><td>Block-by-block construction</td><td>Building assembled piece by piece</td><td>Validator AUC 0.82; one rater</td><td>Early</td></tr>
+<tr><td>Voxel placement</td><td>Building assembled piece by piece</td><td>Validator AUC 0.82; one rater</td><td>Early</td></tr>
 </table></div>
 
 <h2>Height-field results</h2>

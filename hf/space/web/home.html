@@ -12,12 +12,15 @@
   h2 { margin: 34px 0 12px; font-size: 19px; }
   p { margin: 0 0 8px; color: #a9b6c8; }
   a { color: #7ab7ff; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 22px; }
+  .cards { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 22px; }
+  @media (max-width: 560px) { .cards { grid-template-columns: 1fr; } }
   .card { display: block; padding: 16px 18px; border: 1px solid #2a3a50; border-radius: 10px; background: #141d2a; text-decoration: none; color: inherit; }
   .card:hover { border-color: #7ab7ff; }
   .card b { display: block; font-size: 17px; margin-bottom: 4px; color: #fff; }
   .card span { color: #a9b6c8; }
-  video { width: 100%; border-radius: 8px; background: #000; margin-bottom: 14px; }
+  figure { margin: 0 0 22px; }
+  video { display: block; width: 100%; border-radius: 8px; background: #000; margin-bottom: 6px; }
+  figcaption { color: #a9b6c8; }
 </style>
 </head>
 <body>
@@ -31,9 +34,14 @@
     <a class="card" href="/voxel"><b>Voxel placement</b><span>Watch a building assembled block by block, each block chosen by a learned validator.</span></a>
   </div>
   <h2>Videos</h2>
-  <video controls preload="metadata" src="/videos/town.mp4"></video>
-  <video controls preload="metadata" src="/videos/arms.mp4"></video>
-  <video controls preload="metadata" src="/videos/sculptor.mp4"></video>
+  <figure><video controls preload="metadata" poster="/videos/poster_voxel.jpg" src="/videos/voxel.mp4"></video>
+  <figcaption>Voxel placement: a building assembled block by block.</figcaption></figure>
+  <figure><video controls preload="metadata" poster="/videos/poster_town.jpg" src="/videos/town.mp4"></video>
+  <figcaption>Town map: footprints imported from a map and generated.</figcaption></figure>
+  <figure><video controls preload="metadata" poster="/videos/poster_arms.jpg" src="/videos/arms.mp4"></video>
+  <figcaption>One footprint through every generator.</figcaption></figure>
+  <figure><video controls preload="metadata" poster="/videos/poster_sculptor.jpg" src="/videos/sculptor.mp4"></video>
+  <figcaption>SDF Sculptor: carve, add, make it architecture.</figcaption></figure>
   <p><a href="/paper/gentowns.pdf" target="_blank">Paper draft (PDF)</a> ·
      <a href="https://danvisai.github.io/SDFusion/" target="_blank">Project page</a> ·
      <a href="https://github.com/danvisai/SDFusion" target="_blank">Code</a></p>

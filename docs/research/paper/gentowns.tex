@@ -34,7 +34,7 @@
 Building footprints are plentiful while 3D buildings are still mostly authored by hand. We study how to generate a
 building from its footprint in a form that a user can still edit, and report every approach we built: latent
 diffusion with footprint conditioning and partial-noise editing, dense-volume and latent-set diffusion, composition
-of detail from real elements, a height-field network with fitted shape programs, block-by-block construction with a
+of detail from real elements, a height-field network with fitted shape programs, voxel placement, which builds block by block with a
 learned validator, and two editors, one over typed operations and one that sculpts the solid directly. The
 approaches answer different questions and were measured with different tests, so we do not rank them. For each we
 give its inputs, method, outputs, evidence and failure modes. Where approaches share a test set of 411 buildings
@@ -128,7 +128,7 @@ dense-volume diffusion (\ref{sec:dense}) & footprint volume, region & signed dis
 latent-set diffusion (\ref{sec:dense}) & blockout tokens & signed distance field & re-project & 411 and 714 buildings \\
 whole-volume voxel editor (\ref{sec:wholevol}) & a generated volume & corrected volume & planned & design and prototype only \\
 SDF Sculptor (\ref{sec:sculptor}) & a building and placed primitives & edited solid, mesh & add, carve, re-interpret & flow tests; video \\
-block-by-block (\ref{sec:blocks}) & partial building & next block & place or remove blocks & validator AUC; one rater \\
+voxel placement (\ref{sec:blocks}) & partial building & next block & place or remove blocks & validator AUC; one rater \\
 town service and recipes (\ref{sec:editing}) & map image or footprints & town scene & regenerate a building & end-to-end run \\
 \bottomrule
 \end{tabular}
@@ -387,7 +387,7 @@ one side of its bootstrap interval. Both runs remain well below retrieval.
 \subsection{What the output looks like}
 \begin{figure*}
 \centering
-\includegraphics[width=0.66\textwidth]{figures/fig_ladder.png}\\[-6pt]
+\includegraphics[width=0.6\textwidth]{figures/fig_ladder.png}\\[-6pt]
 {\footnotesize\makebox[0.165\textwidth]{real building}\makebox[0.165\textwidth]{extrusion}%
 \makebox[0.165\textwidth]{retrieval}\makebox[0.165\textwidth]{height field (median)}}
 \caption{One held-out building under each method. The generator recovers the pitched sides but not a clean ridge.}
@@ -406,7 +406,7 @@ and none separated mounds from planes; this remains the clearest open quality pr
 \begin{figure*}
 \centering
 \mapsheader\\
-\includegraphics[width=0.84\textwidth]{figures/maps_representative.png}
+\includegraphics[width=0.73\textwidth]{figures/maps_representative.png}
 \caption{Representative held-out buildings in plan view. Each method shows height (left; dark red is uncarved) and
 surface normals (right; one flat colour is one plane, a smooth rainbow is a mound). Where the roof is a simple
 two-pitch form (bottom row) the median decode finds both planes. On the others it produces rings around a raised
@@ -479,7 +479,7 @@ latent set, strength 0.5 & 0.2357 & 0.7736 & 0.985 & 0.124 \\
 
 \begin{figure*}
 \centering
-\includegraphics[width=0.64\textwidth]{figures/fig_a2_crop.png}
+\includegraphics[width=0.5\textwidth]{figures/fig_a2_crop.png}
 \caption{Latent-set diffusion after pair training, on two buildings. Columns: real building, extruded input,
 projections at strengths 0.5 and 0.65, and the dense-grid model. Low strength adds debris; higher strength destroys
 the building.}
@@ -547,7 +547,7 @@ and the result exports as a mesh. Figure~\ref{fig:sculptor} shows one session, a
 
 \begin{figure*}
 \centering
-\includegraphics[width=0.9\textwidth]{figures/fig_sculptor.png}\\[-2pt]
+\includegraphics[width=0.68\textwidth]{figures/fig_sculptor.png}\\[-2pt]
 {\footnotesize\makebox[0.177\textwidth]{(a) base building}\makebox[0.177\textwidth]{(b) carve a box}%
 \makebox[0.177\textwidth]{(c) add a mass}\makebox[0.177\textwidth]{(d) made into architecture}%
 \makebox[0.177\textwidth]{(e) re-rolled}}
@@ -585,7 +585,7 @@ polygons and how identifiers persist.
 \subsection{Towns}
 \begin{figure}
 \centering
-\includegraphics[width=\columnwidth]{figures/fig_teaser.png}
+\includegraphics[width=0.82\columnwidth]{figures/fig_teaser.png}
 \caption{Town-scale output from an earlier, parameterised style-recipe generator, not from the height-field model:
 footprints with assigned styles (left) and extruded buildings (right).}
 \label{fig:town}
@@ -594,12 +594,24 @@ An earlier branch of the system predicts parameters of hand-written style recipe
 OpenStreetMap footprints (Figure~\ref{fig:town}). It demonstrates the pipeline shape, from map tile to scene, but we
 have not evaluated it and it is independent of the results in Section~\ref{sec:results}.
 
-\subsection{Block-by-block construction}\label{sec:blocks}
-A newer, separate line builds a building from discrete blocks and learns which placements are plausible. A learned
-validator ranked real next placements above altered ones with AUC 0.822 on 2{,}400 held-out buildings, against 0.751
-for a feature baseline. Buildings produced by searching against it remained easy to tell apart from real ones
-statistically, yet a single rater accepted 19 of 20 as plausible (random-placement control: 10 of 20). With one
-rater and 20 footprints this is an early observation, not a user study.
+\subsection{Voxel placement}\label{sec:blocks}
+A separate line builds block by block: cubes of 4 to 32 voxels inside the footprint, each supported by the ground or a
+neighbour. A learned validator scores candidate next blocks, and the building keeps the best until a volume budget is
+met (Figure~\ref{fig:voxel}). On 2{,}400 held-out buildings it ranked real next placements above altered ones with AUC
+0.822, against 0.751 for a feature baseline. Search also exploits it: with 64 candidates per step, buildings scored
+15.0 per block against 3.9 for real ones, and a classifier told them apart (AUC 1.00). Support rules reduce but do not
+remove this, and reinforcement learning against the validator did not learn. A single rater's acceptance judgments also
+passed most random controls, so we do not count them as evidence of quality.
+
+\begin{figure}
+\centering
+\includegraphics[width=0.8\columnwidth]{figures/fig_voxel.png}
+\Description{Three stages of an L-shaped building assembled from cubes, and a jagged version placed at random.}
+\caption{Voxel placement in the demo, L-shaped footprint. Top: a third and two thirds built. Bottom: complete, and the
+same rules with no validator. Each block is chosen from 64 legal proposals; the validator suppresses random spikes but
+here favours tall walls around a low middle.}
+\label{fig:voxel}
+\end{figure}
 
 %---------------------------------------------------------------------
 \section{Discussion}
@@ -607,10 +619,7 @@ rater and 20 footprints this is an early observation, not a user study.
 The choice depends on what is wanted. For accurate blockout massing with a compact, inspectable description, the
 height field and its programs have the most evidence. For shapes outside a height field, or for a user who wants to
 push and pull a solid, the sculptor and the volumetric representations are the relevant ones, at the cost of
-compactness. Block-by-block construction offers a record of how a building was assembled, with early evidence only.
-Measuring the corpus changed how we judged all of them: with a strong do-nothing baseline, IoU alone would rank a
-model that returns its input above useful ones, so we separate removed from remaining volume and count destroyed
-buildings.
+compactness. Voxel placement offers a record of how a building was assembled, with early evidence only.
 
 \subsection{Limitations}
 \begin{itemize}
@@ -624,21 +633,17 @@ set has been used for many decisions over the project, so it is no longer a clea
 tile-stratified split exists (26{,}064 / 2{,}592 / 7{,}120) but the comparison has not yet been run on it.
 \item \textbf{Conditioning.} The model needs a region label.
 \item \textbf{Editing.} Locality fails, and the service does not return programs.
-\item \textbf{Perception.} We have no user study of massing quality.
+\item \textbf{Perception.} We have no user study of massing quality; blockout appearance rests on one person's judgment.
 \end{itemize}
 
 \subsection{Next steps}
-In order of expected value: repair or remove the Japanese data and retrain; run the five-method comparison on the
-stratified split; predict piecewise-planar roofs or fit with a ridge-aware vocabulary; make re-fitting preserve
-untouched operations; return programs from the service; and measure with users whether edited results are usable.
+In order of expected value: repair the Japanese data and retrain; compare on the stratified split; predict
+piecewise-planar roofs; keep untouched operations when re-fitting; return programs from the service; and study users.
 
 \subsection{Threats to validity}
-\textbf{One rater, no independent judge of form.} Acceptance of the blockout appearance rests on one person's
-judgment. \textbf{Voxel-scale measures.} All volume measures are taken on the $64^3$ grid, so they cannot see
-differences finer than a voxel, whose size in metres varies with the size of the building. \textbf{Baseline
-strength.} Retrieval uses footprint overlap only; a retrieval method that also used height or neighbourhood would
-likely be stronger. \textbf{Representation bias.} The corpus being a height field may partly reflect how LoD2
-models are produced, by extruding footprints under fitted roof planes, rather than how buildings are.
+\textbf{Voxel-scale measures.} All volume measures are taken on the $64^3$ grid, so they cannot see differences finer
+than a voxel. \textbf{Baseline strength.} Retrieval matches on footprint overlap only. \textbf{Representation bias.}
+The corpus may be a height field partly because LoD2 models are extruded footprints under fitted roof planes.
 
 \subsection{Reproducibility}
 The held-out identifiers are fixed in a committed file, the shipped checkpoint records its objective, width and
@@ -651,10 +656,9 @@ Section~\ref{sec:negative} come from dated experiment records and were not all r
 \section{Conclusion}
 We described every approach we built for turning footprints into editable buildings. The height-field network and
 its fitted programs have the most quantitative support for massing; the volumetric models can express more but, as
-tested here, stayed close to their input or damaged it; composition and block-by-block construction remain open; and
-the SDF Sculptor shows that a building can be edited directly as a solid. What is missing is the combination:
-generated roofs are soft, program edits are not local, the sculptor works on recipe buildings rather than network
-output in our demonstration, and the town service returns meshes only.
+tested here, stayed close to their input or damaged it; composition and voxel placement remain open; and
+the SDF Sculptor shows that a building can be edited directly as a solid. What is missing is the combination
+of clean generated roofs, local program edits and a service that returns editable programs.
 
 \label{bodyend}
 \begin{acks}

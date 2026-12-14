@@ -16,7 +16,7 @@ find -L external/Dora -type f -name '*.py' -not -path '*/.git/*' | while read -r
 (cd hf/space && find . -type f -not -path '*/__pycache__/*') | while read -r f; do copy "hf/space/${f#./}" "${f#./}"; done
 
 copy docs/research/paper/gentowns.pdf paper/gentowns.pdf
-for f in town arms sculptor; do copy "site/media/$f.mp4" "videos/$f.mp4"; done
+for f in town arms sculptor voxel; do copy "site/media/$f.mp4" "videos/$f.mp4"; copy "site/img/poster_$f.jpg" "videos/poster_$f.jpg"; done
 
 copy weights/massing-heightmap/heightmap_ce.pt
 for f in vecset_v4_surf vecset_v5_surfband_step230000 monolith_v1; do copy "weights/massing-vecset/$f.pth"; done

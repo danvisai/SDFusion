@@ -12,6 +12,11 @@ Original upstream documentation is preserved in [README_UPSTREAM.md](README_UPST
 
 ## Project page, paper and weights
 
+![Voxel placement: a building a third, two thirds and fully placed block by block, and the same rules without the validator](site/img/fig_voxel.png)
+
+*Voxel placement, one of the approaches: a learned validator picks each block ([video](https://danvisai.github.io/SDFusion/#voxel)).
+Right: the same rules without it.*
+
 - [Project page](https://danvisai.github.io/SDFusion/): videos, each approach explained, and a height-field demo that runs in the browser.
 - [Paper draft](docs/research/paper/gentowns.pdf): the approaches side by side. It does not name a winner.
 - [Project guide](docs/PROJECT_GUIDE.md): what each component does, how to run it and where its results are.
