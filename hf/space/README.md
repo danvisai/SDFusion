@@ -27,6 +27,7 @@ Code, paper and browser demo: https://github.com/danvisai/SDFusion
 | `massing-vecset/vecset_v4_surf.pth` | Latent-set diffusion, served by the town editor | Needs the Dora-VAE codec, which is not redistributed here. |
 | `massing-vecset/vecset_v5_surfband_step230000.pth` | Latent-set diffusion with the decoded-surface loss | Bimodal: hollows a large share of buildings. |
 | `massing-vecset/monolith_v1.pth` | Monolithic baseline from the detail-composition comparison | The comparison it belongs to failed its test. |
+| `voxel-placement/` | Block-by-block placement: validators (`runs/`), policies (`policy*/`, `rl/`, `tournament_rl/`), height regressor (`height_reg/`) | The validator pilot passed; policies trained against it find exploits. Code: `scripts/voxel_placement/`. |
 | `sculptor/planner.pth` | Part-layout planner used by the SDF Sculptor | Trained on BuildingNet. |
 
 The dense-volume conditional diffusion model, an earlier version of our work (`stage3a_lod2_deployed.pth`, 7.2 GB), is not

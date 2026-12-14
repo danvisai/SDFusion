@@ -20,6 +20,9 @@ for f in vecset_v4_surf vecset_v5_surfband_step230000 monolith_v1; do
     copy "weights/massing-vecset/$f.pth" "massing-vecset/$f.pth"
 done
 copy outputs/part_layout_planner_v2/planner.pth sculptor/planner.pth
+# Voxel placement checkpoints live beside the repository; keep their run folders.
+(cd "$repo/../vp_data" && find . \( -name model.pt -o -name novelty.pt -o -name '*_s[0-9].pt' \) -not -path './smoke_run/*') |
+    while read -r f; do copy "../vp_data/${f#./}" "voxel-placement/${f#./}"; done
 
 # A Space holds at most 1 GB, so the 7.2 GB dense-volume model is not part of it.
 git add -A
