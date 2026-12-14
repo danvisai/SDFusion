@@ -10,8 +10,23 @@ measured, served, and still open. [CONTEXT.md](CONTEXT.md) records the thesis an
 [INTEGRATION_STATE.md](docs/INTEGRATION_STATE.md) maps the actual code boundaries.
 Original upstream documentation is preserved in [README_UPSTREAM.md](README_UPSTREAM.md).
 
-This checkout's active work is on `massing-solid-gate-retrain`. It contains both research and
-serving code; do not infer its contents from the historical `main`/`upstream-training` split.
+## Project page, paper and weights
+
+- [Project page](https://danvisai.github.io/SDFusion/): videos, each approach explained, and a height-field demo that runs in the browser.
+- [Paper draft](docs/research/paper/gentowns.pdf): the approaches side by side. It does not name a winner.
+- [Project guide](docs/PROJECT_GUIDE.md): what each component does, how to run it and where its results are.
+
+The trained weights and a hosted demo are in the private Hugging Face Space
+[`danvisimhadri/GenerativeTowns`](https://huggingface.co/spaces/danvisimhadri/GenerativeTowns), so they need access from
+the authors. With access (and `git lfs`):
+
+```bash
+git clone https://huggingface.co/spaces/danvisimhadri/GenerativeTowns weights/hub
+```
+
+Copy `weights/hub/massing-heightmap/` and `weights/hub/massing-vecset/` into `weights/`, and
+`weights/hub/sculptor/planner.pth` to `outputs/part_layout_planner_v2/`. The Space does not include the Dora codec or the
+SDFusion VQ-VAE release.
 
 ## The three serving surfaces
 

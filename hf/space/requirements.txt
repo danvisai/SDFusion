@@ -1,0 +1,5 @@
+numpy
+onnxruntime
+scikit-image
+scipy
+trimesh

@@ -44,7 +44,7 @@ Carve-needing subset, n = 411. **Every poster number reproduces exactly:**
 
 The 303 already-flat buildings come back exactly as the extrusion for the height-map arms (missing 0, extra 0, IoU 1.0000), as the
 poster states. The pre-registered bar reads: `heightmap_ce_median` **PASS**; the raw `heightmap_ce` and the mean roof NOT MET.
-The recovery rows and the fused row are not recomputed by this command (their artifacts `program_recovery_714*.json` are not on disk; they were purged). The poster takes K=4 and K=16 from `10-program-recovery.md` (0.9826 / 0.9981, greedy K=16), and the harness prints an earlier K=16 variant from `127-height-map-generator.md` (0.9970 / extra 0.0030). Both are recorded; the poster's source is #10. To re-measure, rerun `scripts/foundations/recover_massing_programs.py` (CPU).
+The recovery rows and the fused row are not recomputed by this command (their artifacts `program_recovery_714*.json` are tracked in `execution/artifacts/`; they were missing from the working tree when this run was made). The poster takes K=4 and K=16 from `10-program-recovery.md` (0.9826 / 0.9981, greedy K=16), and the harness prints an earlier K=16 variant from `127-height-map-generator.md` (0.9970 / extra 0.0030). Both are recorded; the poster's source is #10. To re-measure, rerun `scripts/foundations/recover_massing_programs.py` (CPU).
 
 ## Poster validity
 

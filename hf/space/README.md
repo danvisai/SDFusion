@@ -1,8 +1,22 @@
 ---
+title: GenerativeTowns
+emoji: 🏘️
+colorFrom: indigo
+colorTo: pink
+sdk: gradio
+sdk_version: 6.33.0
+python_version: '3.12'
+app_file: app.py
+pinned: false
 tags: [3d, building-generation, procedural-content-generation]
 ---
 
-# Generative Towns - weights
+# Generative Towns
+
+The app runs the height-field model. The videos show the town editor, the other approaches and the SDF Sculptor, and
+`paper/gentowns.pdf` is the draft that compares them.
+
+## Weights
 
 Weights for the approaches in the Generative Towns study: generating building massing from a footprint.
 Code, paper and browser demo: https://github.com/danvisai/SDFusion
@@ -13,7 +27,7 @@ Code, paper and browser demo: https://github.com/danvisai/SDFusion
 | `massing-vecset/vecset_v4_surf.pth` | Latent-set diffusion, served by the town editor | Needs the Dora-VAE codec, which is not redistributed here. |
 | `massing-vecset/vecset_v5_surfband_step230000.pth` | Latent-set diffusion with the decoded-surface loss | Bimodal: hollows a large share of buildings. |
 | `massing-vecset/monolith_v1.pth` | Monolithic baseline from the detail-composition comparison | The comparison it belongs to failed its test. |
-| `massing-vecset/stage3a_lod2_deployed.pth` | Dense-volume conditional diffusion (large) | Near-copies its input. |
+| `massing-vecset/stage3a_lod2_deployed.pth` | Dense-volume conditional diffusion, an earlier version of our work (large) | Near-copies its input. |
 | `sculptor/planner.pth` | Part-layout planner used by the SDF Sculptor | Trained on BuildingNet. |
 
 No approach here meets all of: faithful massing, clean roofs, stable editing. These are research weights.
@@ -28,10 +42,14 @@ No approach here meets all of: faithful massing, clean roofs, stable editing. Th
 Not yet chosen. Ask the authors before reusing.
 
 ## Loading
+This Space is private, so clone it with an account that has access (needs `git lfs`):
+```bash
+git clone https://huggingface.co/spaces/danvisimhadri/GenerativeTowns
+```
+Then, from the code repository:
 ```python
-import torch
-from scripts.foundations import train_height_map_generator as hm   # from the code repository
-ck = hm.load_checkpoint("massing-heightmap/heightmap_ce.pt")
+from scripts.foundations import train_height_map_generator as hm
+ck = hm.load_checkpoint("GenerativeTowns/massing-heightmap/heightmap_ce.pt")
 net = hm.build_model(hm.head_channels(ck["objective"]), width=ck["width"])
 net.load_state_dict(ck["state"])
 ```

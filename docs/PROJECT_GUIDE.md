@@ -257,7 +257,15 @@ No approach is best at everything, and they were not all measured the same way, 
 `site/` is the public page and the in-browser demo, deployed by `.github/workflows/pages.yml` from `main`
 (enable once under Settings, Pages, Source: GitHub Actions). `scripts/site/export_demo_model.py` re-exports the
 model; `test_demo_parity.py` checks the browser code against the server; `test_demo_e2e.py` clicks through the pages.
-Weights go to Hugging Face with `hf/upload.py` (private unless `--public`).
+
+## Hugging Face Space
+
+The private Space `danvisimhadri/GenerativeTowns` holds the project's own weights, the paper, the videos and a Gradio demo of
+the height-field model. Its sources are in `hf/space/` (`README.md` is the model card listing each file), and
+`bash hf/push_space.sh` publishes them; run it again after changing the app, weights, paper or videos.
+`scripts/site/test_space_parity.py` checks that the demo's geometry still matches the server. Third-party weights
+(Dora-VAE, the SDFusion VQ-VAE release, SDXL) are not in it. If the Space is ever made public, link it from the Weights
+section of `site/index.html`.
 
 ## 9. Traps
 
