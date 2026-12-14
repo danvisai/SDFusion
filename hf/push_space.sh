@@ -9,7 +9,7 @@ git -C "$dir" pull --ff-only
 git -C "$dir" lfs install --local
 git -C "$dir" rm -rq --ignore-unmatch . # rebuild from scratch, so files removed here disappear there too
 git -C "$dir" checkout HEAD -- .gitattributes
-git -C "$dir" lfs track '*.pt' '*.pth' '*.onnx' '*.mp4' '*.pdf' '*.npz' '*.png' '*.jpg'
+git -C "$dir" lfs track '*.pt' '*.pth' '*.onnx' '*.mp4' '*.webm' '*.pdf' '*.npz' '*.png' '*.jpg'
 bash "$repo/hf/build_space.sh" "$dir" # a Space holds at most 1 GB
 git -C "$dir" add -A
 git -C "$dir" diff --cached --quiet || git -C "$dir" commit -q -m "Update the demo from the code repository"

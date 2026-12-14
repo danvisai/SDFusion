@@ -2,7 +2,7 @@
 
 Run: serve the site (`python3 -m http.server 18555 --directory site`), then
      python3 scripts/site/test_demo_e2e.py [base-url] [screenshot-dir]
-Needs `playwright` with Chromium, and network access for the two CDN libraries.
+Needs `playwright` with Chromium and Firefox, and network access for the two CDN libraries.
 """
 import json
 import sys
@@ -12,6 +12,26 @@ from playwright.sync_api import sync_playwright
 
 BASE = sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:18555"
 SHOTS = Path(sys.argv[2] if len(sys.argv) > 2 else "outputs/site_e2e")
+
+
+PLAY_ALL = """async () => Promise.all([...document.querySelectorAll('video')].map(async v => {
+  v.muted = true; v.load();
+  return new Promise(done => { const t = setTimeout(() => done('timed out'), 30000);
+    v.onplaying = () => { clearTimeout(t); done('plays ' + v.currentSrc.split('/').pop()); };
+    v.play().catch(e => { clearTimeout(t); done(e.message); }); }); }))"""
+
+
+def check_videos(p, check):
+    """Every clip has to play, also in a Firefox without the H.264 codec (usual on Linux)."""
+    for name in ("chromium", "firefox"):
+        browser = getattr(p, name).launch()
+        page = browser.new_page()
+        page.goto(BASE + "/")
+        results = page.evaluate(PLAY_ALL)
+        check(results and all(r.startswith("plays ") for r in results), f"{name} videos: {results}")
+        links = page.eval_on_selector_all("a[href$='.mp4']", "a => a.map(x => x.getAttribute('href'))")
+        check(not links, f"{name}: no link opens a bare MP4 {links}")
+        browser.close()
 
 
 def main() -> int:
@@ -24,6 +44,7 @@ def main() -> int:
             problems.append(what)
 
     with sync_playwright() as p:
+        check_videos(p, check)
         browser = p.chromium.launch(args=["--in-process-gpu", "--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"])
         page = browser.new_page(viewport={"width": 1280, "height": 900})
         errors = []
