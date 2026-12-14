@@ -15,7 +15,8 @@ Danvi Simhadri, Jeffery Kesselman, Dr. Nandhini Giri - Purdue University, Comput
 <div class="links">
   <a class="main" href="demo/">Try the demo</a>
   <a href="paper/gentowns.pdf">Paper (draft, PDF)</a>
-  <a href="#video">Video</a>
+  <a href="#video">Videos</a>
+  <a href="#how">How it works</a>
   <a href="https://github.com/danvisai/SDFusion">Code</a>
   <a href="#weights">Weights</a>
 </div>
@@ -25,16 +26,50 @@ from its footprint in a form a user can still edit. The approaches below answer 
 with different tests, so they are presented side by side rather than ranked. None yet delivers generation, clean roofs
 and stable editing together.</p>
 
-<h2 id="video">Video</h2>
-<video controls preload="metadata" poster="img/video_poster.jpg" src="media/demo_town_arms_sculptor.mp4"></video>
-<p class="hint">Three panels: drawing or importing a town, comparing generators on one footprint, and editing a building
-as a solid in the SDF Sculptor. The sculptor's base building comes from the procedural recipe generator.</p>
-
-<h2>Editing with the SDF Sculptor</h2>
+<h2 id="video">See it working</h2>
+<p>Three short clips recorded from the running system. <a href="media/demo_town_arms_sculptor.mp4">Watch all three side by side</a> (2:41).</p>
+<h3>One footprint, every generator</h3>
+<figure><video controls muted playsinline preload="metadata" poster="img/poster_arms.jpg" src="media/arms.mp4" aria-label="Comparison of seven generators on one L-shaped footprint"></video>
+<figcaption>The same L-shaped footprint through the extrusion, four height-field variants, retrieval and latent-set diffusion (A2). Each panel says how much it differs from the extruded block: 1.000 means it changed nothing.</figcaption></figure>
+<h3>Editing with the SDF Sculptor</h3>
+<figure><video controls muted playsinline preload="metadata" poster="img/poster_sculptor.jpg" src="media/sculptor.mp4" aria-label="Sculpting a building: carve, add, make it architecture, re-roll"></video>
+<figcaption>Carve a box, add a mass, turn it into architecture and re-roll. The base building comes from the procedural recipe generator, not the height-field network.</figcaption></figure>
+<h3>Drawing or importing a town</h3>
+<figure><video controls muted playsinline preload="metadata" poster="img/poster_town.jpg" src="media/town.mp4" aria-label="Footprints imported from a map and generated as a town"></video>
+<figcaption>Footprints are drawn or extracted from a map image, then generated one building at a time.</figcaption></figure>
+<h2 id="how">How each approach works</h2>
+<h3>Baselines: extrusion, mean roof, retrieval</h3>
+<dl><dt>Takes</dt><dd>A footprint and a height.</dd><dt>Does</dt><dd>Raises the footprint into a block; or applies the average roof of the training set; or copies the roof of the most similar training footprint.</dd><dt>Gives</dt><dd>A height field.</dd><dt>What happened</dt><dd>These set the bar. Retrieval makes crisp roofs but cuts badly into 16% of buildings.</dd></dl>
+<h3>Height-field network</h3>
+<dl><dt>Takes</dt><dd>Footprint, height and region.</dd><dt>Does</dt><dd>At 64 x 64 resolution our buildings are height fields, so a small U-Net predicts how far to carve down each cell. The answer is read as the most likely depth or as the median.</dd><dt>Gives</dt><dd>A solid that always fits the footprint.</dd><dt>What happened</dt><dd>Less surplus volume than retrieval and far fewer ruined buildings. Roofs come out rounded.</dd></dl>
+<figure><img src="img/maps_representative.png" alt="Roof height and normals for several buildings and methods">
+<figcaption>Plan views. Columns: real, extrusion, mean roof, retrieval, network (most likely), network (median).</figcaption></figure>
+<figure><img src="img/fig_ladder.png" alt="One building: real, extrusion, retrieval, network">
+<figcaption>Real building, extrusion, retrieval, height-field network.</figcaption></figure>
+<h3>Shape programs</h3>
+<dl><dt>Takes</dt><dd>A height field, real or predicted.</dd><dt>Does</dt><dd>A search picks operations (Layer, Ramp, CutRoof) that each carve part of the block, never cutting below the target.</dd><dt>Gives</dt><dd>A short list of operations you can add to, undo or delete.</dd><dt>What happened</dt><dd>Four operations reproduce the typical real building closely. Re-fitting after an edit often reshuffles parts you did not touch.</dd></dl>
+<h3>Footprint diffusion and partial-noise editing</h3>
+<dl><dt>Takes</dt><dd>A footprint, or a rough shape a user has sketched.</dd><dt>Does</dt><dd>A diffusion model trained on real buildings. Instead of starting from pure noise, it partly noises a rough block or sketch and cleans it up, so the same step generates and edits.</dd><dt>Gives</dt><dd>A signed distance field.</dd><dt>What happened</dt><dd>Footprint fit roughly doubled on unseen buildings. Higher noise melts towers and sharp roofs.</dd></dl>
+<figure><img src="img/fig_sdedit_crop.png" alt="Partial-noise editing at three strengths">
+<figcaption>Real building, sketched tower, then denoised at strengths 0.0, 0.4 and 0.6.</figcaption></figure>
+<h3>Dense-volume and latent-set diffusion</h3>
+<dl><dt>Takes</dt><dd>An extruded footprint.</dd><dt>Does</dt><dd>Two larger generators, one on a voxel grid and one on a set of latent codes, both able to make shapes a height field cannot.</dd><dt>Gives</dt><dd>A full 3D volume.</dd><dt>What happened</dt><dd>Both mostly returned the block they were given, or damaged it. The dense-volume model is an earlier version of the latent-set line of work.</dd></dl>
+<figure><img src="img/fig_a2_crop.png" alt="Latent-set diffusion failures">
+<figcaption>Real building, extruded input, latent-set at two strengths, dense-volume model.</figcaption></figure>
+<h3>Composing detail from real parts</h3>
+<dl><dt>Takes</dt><dd>A massing and a library of real architectural elements.</dd><dt>Does</dt><dd>Retrieves parts and places them with rules, instead of generating detail.</dd><dt>Gives</dt><dd>A detailed mesh.</dd><dt>What happened</dt><dd>The planned comparison against generating detail directly failed, and was confounded, so it proves nothing either way.</dd></dl>
+<h3>SDF Sculptor</h3>
+<dl><dt>Takes</dt><dd>A building and shapes you place on it.</dd><dt>Does</dt><dd>Adds or carves solids, then reads each placed mass as a tower, dormer, balcony, window and so on, using mostly geometric rules, and rebuilds it as that part.</dd><dt>Gives</dt><dd>An edited solid you can export.</dd><dt>What happened</dt><dd>18 of its 19 automated flows pass. It has not been tested with users.</dd></dl>
 <figure><img src="img/fig_sculptor.png" alt="Five stages of one sculpting session">
 <figcaption>Base building, carve a box, add a mass, turn it into architecture, re-roll.</figcaption></figure>
+<h3>Block-by-block construction</h3>
+<dl><dt>Takes</dt><dd>A partly built building.</dd><dt>Does</dt><dd>Treats building as placing blocks in order, with a learned judge of which placement is plausible.</dd><dt>Gives</dt><dd>A build sequence.</dd><dt>What happened</dt><dd>The judge beats a simple baseline. Generated buildings are still easy to tell from real ones statistically.</dd></dl>
+<h3>Town pipeline</h3>
+<dl><dt>Takes</dt><dd>A map image or drawn footprints.</dd><dt>Does</dt><dd>Extracts footprints, generates each building and places them with site context.</dd><dt>Gives</dt><dd>A town scene you can export.</dd><dt>What happened</dt><dd>Runs end to end. It returns meshes only, so these buildings cannot yet be edited by operation.</dd></dl>
+<figure><img src="img/fig_teaser.png" alt="Town layout and extruded town">
+<figcaption>Town-scale output from an earlier style-recipe generator, not from the height-field network.</figcaption></figure>
 
-<h2>The approaches</h2>
+<h2>Side by side</h2>
 <div class="scroll"><table>
 <tr><th>Approach</th><th>What it gives you</th><th>Evidence so far</th><th>Limits</th></tr>
 <tr><td>Extrusion, mean roof, retrieval</td><td>Bounds and baselines</td><td>411 held-out buildings</td><td>Retrieval destroys 16% of them</td></tr>
@@ -63,18 +98,6 @@ volume. Lower is better except IoU.</p>
 <p class="hint">The median decode was introduced after the pre-registered one missed its target. The Japanese training
 data holds no roof geometry, so these roof results rest on Dutch and German buildings.</p>
 
-<h2>Pictures</h2>
-<figure><img src="img/fig_ladder.png" alt="One building: real, extrusion, retrieval, network">
-<figcaption>Real building, extrusion, retrieval, height-field network.</figcaption></figure>
-<figure><img src="img/maps_representative.png" alt="Roof height and normals for several buildings and methods">
-<figcaption>Plan views. Columns: real, extrusion, mean roof, retrieval, network (most likely), network (median).</figcaption></figure>
-<figure><img src="img/fig_sdedit_crop.png" alt="Partial-noise editing at three strengths">
-<figcaption>Partial-noise editing: real building, sketched tower, denoised at strengths 0.0, 0.4 and 0.6.</figcaption></figure>
-<figure><img src="img/fig_a2_crop.png" alt="Latent-set diffusion failures">
-<figcaption>Latent-set diffusion: real, extruded input, two strengths, dense-volume model.</figcaption></figure>
-<figure><img src="img/fig_teaser.png" alt="Town layout and extruded town">
-<figcaption>Town-scale output from an earlier style-recipe generator, not from the height-field network.</figcaption></figure>
-
 <h2>Using the repository</h2>
 <pre><code>git clone https://github.com/danvisai/SDFusion.git
 cd SDFusion
@@ -97,7 +120,7 @@ $P -m uvicorn scripts.server.inference_service:app --port 8099</code></pre>
 component, how data flows between them and where to look for each task.</p>
 
 <h2 id="weights">Weights</h2>
-<p>The browser demo ships with the 13 MB height-field model. The other weights are being prepared for Hugging Face.</p>
+<p>The browser demo ships with the 13 MB height-field model, which is the only one small enough to run in a browser. The other weights are being prepared for Hugging Face.</p>
 
 <h2>Credits</h2>
 <p class="hint">Built on <a href="https://github.com/yccyenchicheng/SDFusion">SDFusion</a>. 3D BAG data &copy; 3DBAG by

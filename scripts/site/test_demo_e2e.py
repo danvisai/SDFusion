@@ -117,8 +117,15 @@ def main() -> int:
         home.wait_for_timeout(2500)
         broken = home.evaluate("[...document.images].filter(i => !i.naturalWidth).map(i => i.src)")
         check(not broken, f"all images load {broken}")
-        for href in ("paper/gentowns.pdf", "media/demo_town_arms_sculptor.mp4", "demo/model.onnx"):
+        local = home.evaluate("""[...document.querySelectorAll('a[href], video[src], video[poster], img[src]')]
+            .flatMap(e => [e.getAttribute('href'), e.getAttribute('src'), e.getAttribute('poster')])
+            .filter(u => u && !u.startsWith('http') && !u.startsWith('#'))""")
+        for href in sorted(set(local) | {"demo/model.onnx"}):
             check(home.request.head(f"{BASE}/{href}").ok, f"{href} is served")
+        for tag in ("arms", "sculptor", "town"):
+            # the headless browser ships no H.264 decoder, so only check the file is a real MP4
+            head = home.request.get(f"{BASE}/media/{tag}.mp4").body()[:12]
+            check(head[4:8] == b"ftyp", f"{tag}.mp4 is an MP4")
         home.screenshot(path=SHOTS / "home.png", full_page=True)
         browser.close()
     print(f"== {len(problems)} problem(s) ==")
