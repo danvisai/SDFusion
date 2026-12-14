@@ -1,95 +1,121 @@
-"""Gradio demo of the height-field massing model: footprint + height + region -> building mass."""
-import tempfile
+"""Generative Towns demo: the town editor, the arm comparison, the SDF Sculptor and voxel placement.
+
+One gradio.Server app over the repository's own services. CPU work is served as plain HTTP routes; work that needs a
+GPU (the latent-set model and voxel placement) goes through the Gradio queue so it can run on ZeroGPU, and
+web/space.js sends the pages' requests there.
+"""
+import json
+import os
+import sys
 from pathlib import Path
 
-import gradio as gr
-import numpy as np
-import onnxruntime as ort
-from PIL import Image
-
-import geometry as geo
-
-try:  # A ZeroGPU Space refuses to start without one @spaces.GPU function. The model itself runs on CPU.
+try:  # must be imported before torch on ZeroGPU
     import spaces
-
-    @spaces.GPU
-    def _zero_gpu_placeholder():
-        pass
 except ImportError:
-    pass
+    spaces = None
+
+import gradio as gr
+import torch
+from fastapi.responses import FileResponse, HTMLResponse
+from fastapi.routing import APIRoute
+from fastapi.staticfiles import StaticFiles
+from huggingface_hub import hf_hub_download
 
 HERE = Path(__file__).resolve().parent
-SESSION = ort.InferenceSession(str(HERE / "model.onnx"), providers=["CPUExecutionProvider"])
-PRESETS = {  # corners in metres, (x, z)
-    "Rectangle": "0,0; 14,0; 14,18; 0,18",
-    "L shape": "0,0; 18,0; 18,9; 9,9; 9,20; 0,20",
-    "T shape": "0,0; 22,0; 22,8; 15,8; 15,21; 7,21; 7,8; 0,8",
-    "U shape": "0,0; 20,0; 20,18; 13,18; 13,7; 7,7; 7,18; 0,18",
-}
-REGIONS = ["Netherlands", "Germany", "Japan"]  # index = the model's region id
-DECODES = ["median", "mode"]
+ROOT = HERE if (HERE / "scripts").is_dir() else HERE.parents[1]  # the Space, or this repository
+sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "scripts" / "server")]
+
+DORA_CKPT = ROOT / "external" / "dora_vae_1_1.ckpt"
+if not DORA_CKPT.exists():  # third-party codec, fetched from its authors' repository
+    hf_hub_download("Seed3D/Dora-VAE-1.1", DORA_CKPT.name, local_dir=DORA_CKPT.parent)
+
+import footprint_extract_service as extract  # noqa: E402
+import inference_service as sculptor  # noqa: E402
+import voxel  # noqa: E402
+from recipe_inference import RecipeInferenceEngine  # noqa: E402
+from refine import Refiner  # noqa: E402
+from scripts.server import town_generate_service as town  # noqa: E402
+
+# On ZeroGPU this is "cuda" here too: models are placed at start-up and get a real GPU inside @spaces.GPU calls.
+GPU = "cuda" if spaces or torch.cuda.is_available() else "cpu"
+town._load_heightmap_arms("cpu")
+town.load_a2(GPU)
+voxel.load(GPU)
+sculptor._engine = RecipeInferenceEngine(device="cpu")  # the sculptor is geometry, it stays on CPU
+sculptor._refiner = Refiner(sculptor._engine)
+
+app = gr.Server()
+for service in (town.app, sculptor.app, extract.app):
+    for route in service.routes:
+        if isinstance(route, APIRoute) and route.path not in {"/", "/health", "/arms", "/sculpt.html", "/town.html"}:
+            app.router.routes.append(route)
 
 
-def parse_corners(text):
+def gpu_seconds(path: str, body: str) -> int:
+    """ZeroGPU time to reserve: short calls queue sooner and use less of the visitor's quota."""
+    if path == "/generate_town":
+        return min(180, 20 + 8 * len(json.loads(body)["buildings"]))
+    return 60
+
+
+def replies(path: str, request: dict):
+    """The same text the HTTP route would have sent, in the chunks it would have streamed."""
+    if path == "/generate_town":
+        yield from town.stream_town(town.TownReq(**request))
+    elif path == "/generate_building":
+        yield town.generate_building(town.GenerateReq(**request)).model_dump_json()
+    elif path == "/compare_arms":
+        yield json.dumps(town.compare_arms(town.CompareReq(**request)))
+    elif path == "/voxel":
+        yield json.dumps(voxel.build(**request))
+    else:
+        raise gr.Error(f"unknown request {path}")
+
+
+def run_gpu(path: str, body: str) -> str:
+    # The return annotation is required: without it gradio declares no output and drops every record.
     try:
-        pts = np.array([[float(v) for v in pair.split(",")] for pair in text.split(";") if pair.strip()])
-    except ValueError:
-        raise gr.Error("Write the corners as x,z pairs separated by semicolons, for example 0,0; 12,0; 12,9")
-    if pts.ndim != 2 or pts.shape[1] != 2 or len(pts) < 3 or not np.isfinite(pts).all():
-        raise gr.Error("A footprint needs at least three x,z corners.")
-    return pts
+        for number, reply in enumerate(replies(path, json.loads(body))):
+            yield f"{number}\t{reply}"  # numbered, because gradio sends a generator's last value twice
+    except town.HTTPException as exc:
+        raise gr.Error(str(exc.detail))
 
 
-def plan_image(h, extent):
-    """Height field seen from above: blue is low, red is high."""
-    t = (h / extent)[..., None]
-    rgb = (1 - t) * np.array([50, 90, 200]) + t * np.array([225, 90, 60])
-    rgb[h == 0] = 245
-    return Image.fromarray(rgb.astype(np.uint8)).resize((384, 384), Image.NEAREST)
+if spaces:
+    run_gpu = spaces.GPU(duration=gpu_seconds)(run_gpu)
+app.api(name="gpu", concurrency_limit=1)(run_gpu)
 
 
-def generate(corners, height, region, how):
-    pts = parse_corners(corners)
-    if np.ptp(pts, axis=0).max() <= 0:
-        raise gr.Error("The corners do not enclose any area.")
-    mask, extent, cell = geo.footprint_grid(pts, height)
-    if not mask.any():
-        raise gr.Error("That footprint is too thin. Try a larger one.")
-    x = geo.condition_channels(mask, extent, height, REGIONS.index(region))
-    logits = SESSION.run(None, {"x": x[None]})[0][0]
-    h = geo.decode(logits, mask, extent, how)
-    out = Path(tempfile.mkdtemp()) / "building.glb"
-    geo.to_mesh(h, cell).export(out, include_normals=True)
-    removed = 1 - h.sum() / (extent * mask.sum())
-    stats = f"{removed:.1%} of the extruded block removed. 1 voxel = {cell:.2f} m."
-    return str(out), plan_image(h, extent), stats
+def page(path: Path) -> HTMLResponse:
+    """A page with web/space.js loaded ahead of its own scripts."""
+    # After the doctype rather than inside <head>: not every page writes that tag.
+    doctype, rest = path.read_text().split(">", 1)
+    assert doctype.lower().startswith("<!doctype"), path
+    html = f'{doctype}><script src="/space.js"></script>{rest}'
+    return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
 
-with gr.Blocks(title="Generative Towns") as demo:
-    gr.Markdown(
-        "# Generative Towns\nBuilding massing from a footprint, a height and a region, using the height-field "
-        "model. It is one of several approaches in the study, and its roofs come out rounded. "
-        "[Project page](https://danvisai.github.io/SDFusion/) · [Code](https://github.com/danvisai/SDFusion)")
-    with gr.Row():
-        with gr.Column(scale=1):
-            preset = gr.Dropdown(list(PRESETS), value="L shape", label="Footprint")
-            corners = gr.Textbox(PRESETS["L shape"], label="Corners in metres (x,z; x,z; ...)")
-            height = gr.Slider(3, 30, value=9, step=0.5, label="Height (m)")
-            region = gr.Radio(REGIONS, value="Netherlands", label="Region")
-            how = gr.Radio(DECODES, value="median", label="Decode")
-            button = gr.Button("Generate", variant="primary")
-        with gr.Column(scale=2):
-            model = gr.Model3D(label="Building", clear_color=(0.55, 0.61, 0.69, 1.0), height=460)
-            stats = gr.Markdown()
-            plan = gr.Image(label="Heights seen from above", height=300)
-    with gr.Accordion("Videos: the town editor, the approaches and the SDF Sculptor", open=False):
-        for name, label in [("town", "Town editor"), ("arms", "Approaches compared"), ("sculptor", "SDF Sculptor")]:
-            gr.Video(str(HERE / "videos" / f"{name}.mp4"), label=label, height=420)
+PAGES = {"/": HERE / "web" / "home.html", "/voxel": HERE / "web" / "voxel.html",
+         "/town": town.WEB / "town.html", "/arms": town.WEB / "arms.html", "/sculpt": town.WEB / "sculpt.html"}
+PAGES |= {"/town.html": PAGES["/town"], "/sculpt.html": PAGES["/sculpt"]}
+for url, file in PAGES.items():
+    app.get(url)(lambda file=file: page(file))
 
-    inputs, outputs = [corners, height, region, how], [model, plan, stats]
-    preset.change(PRESETS.get, preset, corners).then(generate, inputs, outputs)
-    button.click(generate, inputs, outputs)
-    demo.load(generate, inputs, outputs)
+
+@app.get("/space.js")
+def space_js():
+    return FileResponse(HERE / "web" / "space.js", media_type="text/javascript")
+
+
+@app.get("/health")
+def health():
+    return {**sculptor.health(), **town.health()}
+
+
+for name, folder in [("samples", town.WEB / "samples"), ("vendor", town.WEB / "vendor"),
+                     ("videos", ROOT / "videos" if (ROOT / "videos").is_dir() else ROOT / "site" / "media"),
+                     ("paper", ROOT / "paper" if (ROOT / "paper").is_dir() else ROOT / "docs/research/paper")]:
+    app.mount(f"/{name}", StaticFiles(directory=str(folder)), name=name)
 
 if __name__ == "__main__":
-    demo.launch()
+    app.launch(server_port=int(os.environ.get("GRADIO_SERVER_PORT", 7860)))

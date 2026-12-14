@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Voxel placement - Generative Towns</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; display: grid; grid-template-columns: 320px 1fr; height: 100vh; background: #0e141d; color: #dbe3ee; font: 14px/1.5 system-ui, sans-serif; }
+  aside { padding: 18px; overflow: auto; border-right: 1px solid #243246; }
+  h1 { font-size: 19px; margin: 0 0 6px; }
+  p { margin: 0 0 12px; color: #a9b6c8; }
+  label { display: block; margin: 10px 0 3px; color: #a9b6c8; }
+  select, input, button { width: 100%; box-sizing: border-box; font: inherit; color: inherit; background: #141d2a; border: 1px solid #2a3a50; border-radius: 6px; padding: 6px 8px; }
+  button { margin-top: 16px; background: #2f6fed; border-color: #2f6fed; color: #fff; font-weight: 600; cursor: pointer; }
+  button:disabled { opacity: .55; cursor: default; }
+  #status { margin-top: 12px; }
+  #view { position: relative; min-width: 0; }
+  canvas { display: block; }
+  @media (max-width: 700px) { body { grid-template-columns: 1fr; grid-template-rows: auto 60vh; height: auto; } }
+</style>
+</head>
+<body>
+<aside>
+  <h1>Voxel placement</h1>
+  <p>A building is placed one block at a time. At each step a learned validator picks the most plausible of several legal blocks. It was trained to judge real build orders, and search over it can still produce odd shapes.</p>
+  <label for="shape">Footprint</label>
+  <select id="shape">
+    <option value="0,0; 14,0; 14,18; 0,18">Rectangle</option>
+    <option value="0,0; 18,0; 18,9; 9,9; 9,20; 0,20" selected>L shape</option>
+    <option value="0,0; 22,0; 22,8; 15,8; 15,21; 7,21; 7,8; 0,8">T shape</option>
+    <option value="0,0; 20,0; 20,18; 13,18; 13,7; 7,7; 7,18; 0,18">U shape</option>
+  </select>
+  <label for="height">Height (m): <output id="hv">12</output></label>
+  <input id="height" type="range" min="4" max="30" value="12">
+  <label for="fill">Volume, as a share of the full block: <output id="fv">85%</output></label>
+  <input id="fill" type="range" min="0.4" max="1" step="0.05" value="0.85">
+  <label for="proposals">Candidate blocks per step</label>
+  <select id="proposals"><option value="1">1 (random, no validator)</option><option value="8">8</option><option value="64" selected>64</option></select>
+  <label for="rule">Placement rule</label>
+  <select id="rule">
+    <option value="pilot">Basic: touch the ground or another block</option>
+    <option value="area">Half the base supported</option>
+    <option value="cover">Cover the footprint first</option>
+    <option value="taper" selected>Cover first, no thin columns</option>
+  </select>
+  <button id="go">Place blocks</button>
+  <p id="status"></p>
+</aside>
+<div id="view"></div>
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js", "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/" } }
+</script>
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+
+const $ = (id) => document.getElementById(id);
+const view = $('view');
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(devicePixelRatio);
+view.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x8b9bb0);
+const camera = new THREE.PerspectiveCamera(35, 1, 0.1, 1000);
+const controls = new OrbitControls(camera, renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x556070, 2.0));
+const sun = new THREE.DirectionalLight(0xffffff, 1.6);
+sun.position.set(20, 40, 10);
+scene.add(sun, new THREE.GridHelper(80, 40, 0x6c7a8c, 0x7b899b));
+const building = new THREE.Group();
+scene.add(building);
+new ResizeObserver(() => {
+  renderer.setSize(view.clientWidth, view.clientHeight);
+  camera.aspect = view.clientWidth / view.clientHeight;
+  camera.updateProjectionMatrix();
+}).observe(view);
+
+const box = new THREE.BoxGeometry(1, 1, 1);
+const edges = new THREE.EdgesGeometry(box);
+const material = new THREE.MeshStandardMaterial({ color: 0xe8e0d0 });
+const line = new THREE.LineBasicMaterial({ color: 0x4b5563 });
+let queue = [];
+renderer.setAnimationLoop(() => {
+  for (const [x, y, z, n] of queue.splice(0, 3)) { // a few blocks per frame, so the order is visible
+    const mesh = new THREE.Mesh(box, material);
+    mesh.add(new THREE.LineSegments(edges, line));
+    mesh.scale.setScalar(n);
+    mesh.position.set(x + n / 2, y + n / 2, z + n / 2);
+    building.add(mesh);
+  }
+  controls.update();
+  renderer.render(scene, camera);
+});
+
+function lookAt(x, z, size) {
+  controls.target.set(x, size / 4, z);
+  camera.position.set(x + size * 1.8, size * 1.5, z + size * 2.1);
+}
+lookAt(0, 0, 22);
+$('height').oninput = () => { $('hv').value = $('height').value; };
+$('fill').oninput = () => { $('fv').value = `${Math.round($('fill').value * 100)}%`; };
+
+$('go').onclick = async () => {
+  const points = $('shape').value.split(';').map((p) => p.split(',').map(Number));
+  const xs = points.map((p) => p[0]), zs = points.map((p) => p[1]);
+  const cx = (Math.min(...xs) + Math.max(...xs)) / 2, cz = (Math.min(...zs) + Math.max(...zs)) / 2;
+  $('go').disabled = true;
+  $('status').textContent = 'Waiting for a GPU and placing blocks…';
+  try {
+    const r = await fetch('/voxel', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        points: points.map(([x, z]) => [x - cx, z - cz]), height: Number($('height').value),
+        fill: Number($('fill').value), proposals: Number($('proposals').value), rule: $('rule').value,
+      }),
+    });
+    if (!r.ok) throw new Error((await r.text()).slice(0, 200));
+    const data = await r.json();
+    building.clear();
+    queue = data.blocks.slice();
+    lookAt(0, 0, Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs), Number($('height').value)));
+    $('status').textContent = `${data.blocks.length} blocks placed in ${data.seconds} s.`
+      + (data.reached ? '' : ' It ran out of legal moves before reaching the volume asked for.');
+  } catch (e) {
+    $('status').textContent = `Could not build: ${e.message}`;
+  }
+  $('go').disabled = false;
+};
+</script>
+</body>
+</html>

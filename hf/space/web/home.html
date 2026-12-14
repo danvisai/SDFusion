@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generative Towns</title>
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; background: #0e141d; color: #dbe3ee; font: 15px/1.55 system-ui, sans-serif; }
+  main { max-width: 900px; margin: 0 auto; padding: 36px 20px 48px; }
+  h1 { margin: 0 0 6px; font-size: 30px; }
+  h2 { margin: 34px 0 12px; font-size: 19px; }
+  p { margin: 0 0 8px; color: #a9b6c8; }
+  a { color: #7ab7ff; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-top: 22px; }
+  .card { display: block; padding: 16px 18px; border: 1px solid #2a3a50; border-radius: 10px; background: #141d2a; text-decoration: none; color: inherit; }
+  .card:hover { border-color: #7ab7ff; }
+  .card b { display: block; font-size: 17px; margin-bottom: 4px; color: #fff; }
+  .card span { color: #a9b6c8; }
+  video { width: 100%; border-radius: 8px; background: #000; margin-bottom: 14px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Generative Towns</h1>
+  <p>Building massing from a footprint: several approaches, side by side. None of them wins on everything.</p>
+  <div class="cards">
+    <a class="card" href="/town"><b>Town map</b><span>Draw footprints or import a map image, then generate the whole town with the height-field or latent-set model.</span></a>
+    <a class="card" href="/arms"><b>Compare approaches</b><span>One footprint carved by extrusion, the height-field variants, retrieval and latent-set diffusion.</span></a>
+    <a class="card" href="/sculpt"><b>SDF Sculptor</b><span>Generate a building, add or carve masses, have them turned into architecture, and bake a mesh.</span></a>
+    <a class="card" href="/voxel"><b>Voxel placement</b><span>Watch a building assembled block by block, each block chosen by a learned validator.</span></a>
+  </div>
+  <h2>Videos</h2>
+  <video controls preload="metadata" src="/videos/town.mp4"></video>
+  <video controls preload="metadata" src="/videos/arms.mp4"></video>
+  <video controls preload="metadata" src="/videos/sculptor.mp4"></video>
+  <p><a href="/paper/gentowns.pdf" target="_blank">Paper draft (PDF)</a> ·
+     <a href="https://danvisai.github.io/SDFusion/" target="_blank">Project page</a> ·
+     <a href="https://github.com/danvisai/SDFusion" target="_blank">Code</a></p>
+</main>
+</body>
+</html>

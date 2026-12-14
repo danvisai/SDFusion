@@ -221,6 +221,11 @@ def check_arms(client):
     for rec in body["arms"]:
         arm = rec["arm"]
         v = np.asarray(rec["vertices"], dtype=np.float64)
+        # Faces must wind outward, or a front-sided viewer (the compare page, most mesh tools) shows
+        # the building inside out: the signed volume of an outward-wound closed surface is positive.
+        t = v[np.asarray(rec["faces"])]
+        volume = float(np.einsum("ij,ij->i", t[:, 0], np.cross(t[:, 1], t[:, 2])).sum() / 6)
+        assert volume > 0, f"{arm}: signed volume {volume:.0f} m^3, the mesh is inside out"
         iou = _placement_overlap(rec["vertices"], poly)
         parts = []
         for name, other_poly in (("z-mirror", mirror_z), ("x-mirror", mirror_x)):

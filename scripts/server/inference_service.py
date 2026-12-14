@@ -964,7 +964,7 @@ def _interpret_and_integrate(grid, op, existing_ops, building_class, style, seed
     /interpret_mass and /interpret_mass_world. Cube frame in, cube frame out."""
     from layout_detail import interpret_mass, integrate_new_part
     out = interpret_mass(grid, op, building_class=building_class, style=style,
-                         seed=seed, temperature=temperature)
+                         seed=seed, temperature=temperature, device=refiner().device)
     out["coherent"] = False
     if existing_ops and out.get("ops"):
         n_new = len(out["ops"])

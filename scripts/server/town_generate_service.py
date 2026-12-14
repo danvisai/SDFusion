@@ -164,6 +164,12 @@ _state = {}
 @app.on_event("startup")
 def _load_models():
     dev = "cuda" if torch.cuda.is_available() else "cpu"
+    load_a2(dev)
+    _load_heightmap_arms(dev)
+
+
+def load_a2(dev) -> None:
+    """A2 and its Dora codec, on `dev`."""
     t0 = time.time()
     codec = DoraCodec(load_dora(dev))
     codec.query_chunk = DECODE_CHUNK
@@ -182,7 +188,6 @@ def _load_models():
           + ("(region-free) " if not _state["n_regions"] else
              f"(region channel {_state['n_regions']}) ")
           + f"+ DoraCodec loaded on {dev} ({time.time()-t0:.0f}s)", flush=True)
-    _load_heightmap_arms(dev)
 
 
 def _load_heightmap_arms(dev) -> None:
@@ -194,7 +199,7 @@ def _load_heightmap_arms(dev) -> None:
     a comparison that refuses to start because one arm is unavailable is worse than a short one.
     """
     t0 = time.time()
-    _state["hm_nets"], _state["hm_models"] = {}, {}
+    _state["hm_nets"], _state["hm_models"], _state["hm_dev"] = {}, {}, dev
     cache = None
     if CACHE.exists():
         with np.load(CACHE) as source:
@@ -457,7 +462,8 @@ def _to_world_mesh(verts, faces, s: float, cx: float, cz: float, height: float) 
         world[:, 1] * s + height / 2,   # H(up) -> real world y (ground at 0)
         world[:, 0] * s + cz,           # D(z) -> real world z
     ], axis=1)
-    return dict(vertices=out_verts.tolist(), faces=np.asarray(faces, dtype=int).tolist())
+    # Reordering [z, y, x] to [x, y, z] mirrors the mesh, so each triangle is reversed to keep it facing outward.
+    return dict(vertices=out_verts.tolist(), faces=np.asarray(faces, dtype=int)[:, ::-1].tolist())
 
 
 # ==================================================================================================
@@ -500,7 +506,7 @@ def _heightmap_field(fp: np.ndarray, y0: int, y1: int, height: float, region: in
     x = condition_channels(mask, extent, float(height), int(region), shape_channels)
     with torch.no_grad():
         logits = _state["hm_nets"][model](
-            torch.from_numpy(x)[None].to(_state["dev"])).cpu().numpy()[0]
+            torch.from_numpy(x)[None].to(_state["hm_dev"])).cpu().numpy()[0]
     return occ_to_field(occupancy(mask, y0, decode_logits(logits, mask, extent, quantile)))
 
 
@@ -518,7 +524,7 @@ def _program_field(fp: np.ndarray, y0: int, y1: int, height: float, region: int,
     shape_channels = _state["hm_models"][model].get("shape_channels", ())
     x = condition_channels(mask, extent, float(height), int(region), shape_channels)
     with torch.no_grad():
-        heads = _state["hm_nets"][model](torch.from_numpy(x)[None].to(_state["dev"]))
+        heads = _state["hm_nets"][model](torch.from_numpy(x)[None].to(_state["hm_dev"]))
     out = tuple(t[0].cpu().numpy() for t in heads)
     return occ_to_field(occupancy(mask, y0, decode_prediction(out, mask, extent, "program", None)))
 
@@ -593,6 +599,10 @@ def generate_building(req: GenerateReq):
 
 @app.post("/generate_town")
 def generate_town(req: TownReq):
+    return StreamingResponse(stream_town(req), media_type="application/x-ndjson")
+
+
+def stream_town(req: TownReq) -> Iterator[str]:
     """N buildings, one call, streamed as NDJSON -- one record per building, in request order.
 
     Records are `{"kind": "building", "index", "vertices", "faces", "vs_input", "gen_seconds"}`,
@@ -600,8 +610,8 @@ def generate_town(req: TownReq):
     must not cost the user the other 28), and a final `{"kind": "done", ...}` carrying the totals.
 
     Errors are per-record rather than a failed response because the stream's status code is
-    committed the moment the first byte leaves; anything that must fail the whole request has to be
-    checked here, before the StreamingResponse is returned.
+    committed the moment the first byte leaves; anything that must fail the whole request is checked
+    before the generator is returned.
     """
     _require_models(req.arm)
     if not req.buildings:
@@ -632,7 +642,7 @@ def generate_town(req: TownReq):
         yield json.dumps(dict(kind="done", count=len(req.buildings), ok=ok, failed=failed,
                               total_seconds=time.time() - t0)) + "\n"
 
-    return StreamingResponse(stream(), media_type="application/x-ndjson")
+    return stream()
 
 
 @app.get("/health")

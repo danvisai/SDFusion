@@ -260,13 +260,16 @@ model; `test_demo_parity.py` checks the browser code against the server; `test_d
 
 ## Hugging Face Space
 
-The private Space `danvisimhadri/GenerativeTowns` holds the project's own weights, the paper, the videos and a Gradio demo of
-the height-field model. A Space is capped at 1 GB, so the 7.2 GB dense-volume model
-(`weights/massing-vecset/stage3a_lod2_deployed.pth`) is not in it and has no copy off this machine's scratch. Its sources are in `hf/space/` (`README.md` is the model card listing each file), and
-`bash hf/push_space.sh` publishes them; run it again after changing the app, weights, paper or videos.
-`scripts/site/test_space_parity.py` checks that the demo's geometry still matches the server. Third-party weights
-(Dora-VAE, the SDFusion VQ-VAE release, SDXL) are not in it. If the Space is ever made public, link it from the Weights
-section of `site/index.html`.
+The private Space `danvisimhadri/GenerativeTowns` runs the full demo on ZeroGPU and holds the project's own weights. Its
+sources are in `hf/space/`: `app.py` is a `gradio.Server` app over `town_generate_service`, `inference_service` and
+`footprint_extract_service`; `web/space.js` sends the pages' GPU requests through Gradio's client. `hf/build_space.sh
+<dir>` assembles it (files keep their repository paths) and `bash hf/push_space.sh` publishes it; run that again after
+changing the app, the services, the web pages or the weights. To try it locally, build it into a directory and run
+`python app.py` there with `hf/space/requirements.txt` and `gradio==6.33.0` installed (Python 3.12).
+
+A Space is capped at 1 GB, so the 7.2 GB dense-volume model (`weights/massing-vecset/stage3a_lod2_deployed.pth`) and the
+sculptor's snap, render and texture models are not in it; the dense-volume model has no copy off this machine's scratch.
+If the Space is ever made public, link it from the Weights section of `site/index.html`.
 
 ## 9. Traps
 

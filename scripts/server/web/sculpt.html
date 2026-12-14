@@ -332,7 +332,7 @@ const vert = `in vec2 position; out vec2 vUv; void main(){ vUv=position*0.5+0.5;
 const geo = new THREE.BufferGeometry();
 // MUST be named 'position' — three.js derives the draw count from attributes.position and
 // silently skips the draw call if it's missing.
-geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1,-1, 3,-1, -1,3]), 2));
+geo.setAttribute('position', new THREE.BufferAttribute(new Float32Array([-1,-1,0, 3,-1,0, -1,3,0]), 3));
 const mat = new THREE.RawShaderMaterial({vertexShader:vert, fragmentShader:frag, uniforms, glslVersion:THREE.GLSL3, depthTest:false, depthWrite:false});
 const fsMesh = new THREE.Mesh(geo, mat);
 fsMesh.frustumCulled = false;   // custom 'aPos' attribute -> no bounding sphere -> would be culled
