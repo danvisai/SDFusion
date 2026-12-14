@@ -27,8 +27,10 @@ Code, paper and browser demo: https://github.com/danvisai/SDFusion
 | `massing-vecset/vecset_v4_surf.pth` | Latent-set diffusion, served by the town editor | Needs the Dora-VAE codec, which is not redistributed here. |
 | `massing-vecset/vecset_v5_surfband_step230000.pth` | Latent-set diffusion with the decoded-surface loss | Bimodal: hollows a large share of buildings. |
 | `massing-vecset/monolith_v1.pth` | Monolithic baseline from the detail-composition comparison | The comparison it belongs to failed its test. |
-| `massing-vecset/stage3a_lod2_deployed.pth` | Dense-volume conditional diffusion, an earlier version of our work (large) | Near-copies its input. |
 | `sculptor/planner.pth` | Part-layout planner used by the SDF Sculptor | Trained on BuildingNet. |
+
+The dense-volume conditional diffusion model, an earlier version of our work (`stage3a_lod2_deployed.pth`, 7.2 GB), is not
+here: a Space holds at most 1 GB. Ask the authors for it.
 
 No approach here meets all of: faithful massing, clean roofs, stable editing. These are research weights.
 

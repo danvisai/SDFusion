@@ -261,7 +261,8 @@ model; `test_demo_parity.py` checks the browser code against the server; `test_d
 ## Hugging Face Space
 
 The private Space `danvisimhadri/GenerativeTowns` holds the project's own weights, the paper, the videos and a Gradio demo of
-the height-field model. Its sources are in `hf/space/` (`README.md` is the model card listing each file), and
+the height-field model. A Space is capped at 1 GB, so the 7.2 GB dense-volume model
+(`weights/massing-vecset/stage3a_lod2_deployed.pth`) is not in it and has no copy off this machine's scratch. Its sources are in `hf/space/` (`README.md` is the model card listing each file), and
 `bash hf/push_space.sh` publishes them; run it again after changing the app, weights, paper or videos.
 `scripts/site/test_space_parity.py` checks that the demo's geometry still matches the server. Third-party weights
 (Dora-VAE, the SDFusion VQ-VAE release, SDXL) are not in it. If the Space is ever made public, link it from the Weights

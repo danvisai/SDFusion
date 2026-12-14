@@ -25,8 +25,8 @@ git clone https://huggingface.co/spaces/danvisimhadri/GenerativeTowns weights/hu
 ```
 
 Copy `weights/hub/massing-heightmap/` and `weights/hub/massing-vecset/` into `weights/`, and
-`weights/hub/sculptor/planner.pth` to `outputs/part_layout_planner_v2/`. The Space does not include the Dora codec or the
-SDFusion VQ-VAE release.
+`weights/hub/sculptor/planner.pth` to `outputs/part_layout_planner_v2/`. The Space does not include the Dora codec, the
+SDFusion VQ-VAE release, or the 7.2 GB dense-volume model, which is over the Space's 1 GB limit.
 
 ## The three serving surfaces
 
