@@ -19,11 +19,30 @@ import torch
 from fastapi.responses import FileResponse, HTMLResponse
 from fastapi.routing import APIRoute
 from fastapi.staticfiles import StaticFiles
-from huggingface_hub import hf_hub_download
+from huggingface_hub import hf_hub_download, snapshot_download
 
 HERE = Path(__file__).resolve().parent
 ROOT = HERE if (HERE / "scripts").is_dir() else HERE.parents[1]  # the Space, or this repository
 sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "scripts" / "server")]
+
+# The project's weights live in a model repository, under the same paths as here. While it is private the Space needs
+# a read token in its HF_TOKEN secret.
+WEIGHTS_REPO = "danvisimhadri/sdfusion-massing-weights"
+WEIGHTS = [
+    "weights/massing-heightmap/heightmap_ce.pt",
+    "outputs/height_map_generator/heightmap_ce_slope.pt",
+    "outputs/height_map_generator/heightmap_program.pt",
+    "outputs/height_map_generator/height_fields.npz",
+    "weights/massing-vecset/vecset_v4_surf.pth",
+    "outputs/part_layout_planner_v2/planner.pth",
+    "outputs/recipe_param_diffusion_b6/denoiser.pth",
+    "outputs/recipe_param_diffusion_b6/scalers.npz",
+    "voxel-placement/runs/A/model.pt",
+]
+# In the repository itself the voxel checkpoint is found beside it (../vp_data), see voxel.py.
+missing = [p for p in WEIGHTS if not (ROOT / p).exists() and not (p.startswith("voxel-") and ROOT != HERE)]
+if missing:
+    snapshot_download(WEIGHTS_REPO, allow_patterns=missing, local_dir=ROOT)
 
 DORA_CKPT = ROOT / "external" / "dora_vae_1_1.ckpt"
 if not DORA_CKPT.exists():  # third-party codec, fetched from its authors' repository

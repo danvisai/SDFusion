@@ -9,6 +9,11 @@ python_version: '3.12'
 app_file: app.py
 pinned: false
 tags: [3d, building-generation, procedural-content-generation]
+models:
+  - danvisimhadri/sdfusion-massing-weights
+  - danvisimhadri/SDFUSION
+datasets:
+  - danvisimhadri/sdfusion-massing-data
 ---
 
 # Generative Towns
@@ -28,24 +33,23 @@ None of the approaches meets all of faithful massing, clean roofs and stable edi
 Not in the demo, because the models are too large for a Space (1 GB): the sculptor's AI snap, photoreal render and
 texture bake, its real-house massing source, and the dense-volume diffusion model.
 
-## Files
+## Weights and data
 
-Code and weights keep their paths from the code repository, so this Space is also a runnable copy of it.
+| repository | what is in it |
+|---|---|
+| [`sdfusion-massing-weights`](https://huggingface.co/danvisimhadri/sdfusion-massing-weights) | Every model this demo runs, plus the other latent-set and voxel placement checkpoints. The demo downloads what it needs at start-up. |
+| [`SDFUSION`](https://huggingface.co/danvisimhadri/SDFUSION) | The earlier SDFusion line, including the dense-volume conditional diffusion model (an earlier version of our work). |
+| [`sdfusion-massing-data`](https://huggingface.co/datasets/danvisimhadri/sdfusion-massing-data) | The building corpus. `real_massing_v1_paper/` is the version the paper uses. |
 
-| weights | what it is | notes |
-|---|---|---|
-| `weights/massing-heightmap/heightmap_ce.pt` | Height-field U-Net, 3.4M parameters | 411 held-out buildings that need carving: median surplus 0.060 (median decode), against 0.231 for extrusion. Rounded roofs. |
-| `outputs/height_map_generator/heightmap_ce_slope.pt`, `heightmap_program.pt` | Slope-trained and typed-program variants | |
-| `outputs/height_map_generator/height_fields.npz` | Training height fields, the retrieval baseline's bank | Derived from the data below. |
-| `weights/massing-vecset/vecset_v4_surf.pth` | Latent-set diffusion, used by the demo | Often returns its input nearly unchanged. Needs the Dora-VAE codec, which the demo downloads from its authors. |
-| `weights/massing-vecset/vecset_v5_surfband_step230000.pth` | Latent-set diffusion with the decoded-surface loss | Bimodal: hollows a large share of buildings. |
-| `weights/massing-vecset/monolith_v1.pth` | Monolithic baseline from the detail-composition comparison | The comparison it belongs to failed its test. |
-| `voxel-placement/` | Validators (`runs/`), policies, height regressor | The validator pilot passed; policies trained against it find exploits. The demo uses `runs/A`. |
-| `outputs/part_layout_planner_v2/planner.pth` | Part-layout planner of the SDF Sculptor | Trained on BuildingNet. |
-| `outputs/recipe_param_diffusion_b6/` | The sculptor's starting-building generator | |
+While these are private, running a copy of this Space needs a Hugging Face token with read access to them in the
+`HF_TOKEN` secret.
 
-The dense-volume conditional diffusion model, an earlier version of our work
-(`stage3a_lod2_deployed.pth`, 7.2 GB), is not here. Ask the authors for it.
+| model | evidence |
+|---|---|
+| Height-field U-Net, 3.4M parameters | 411 held-out buildings that need carving: median surplus 0.060 (median decode), against 0.231 for extrusion. Rounded roofs. |
+| Latent-set diffusion (`vecset_v4_surf`) | Often returns its input nearly unchanged. Needs the Dora-VAE codec, which the demo downloads from its authors. |
+| Voxel placement validator (`runs/A`) | Passed its pilot; search against it finds exploits. |
+| Part planner and building generator of the SDF Sculptor | The planner was trained on BuildingNet. |
 
 ## Training data and attribution
 - 3D BAG (Netherlands), CC BY 4.0: (c) 3DBAG by tudelft3d and 3DGI.

@@ -260,18 +260,22 @@ No approach is best at everything, and they were not all measured the same way, 
 (enable once under Settings, Pages, Source: GitHub Actions). `scripts/site/export_demo_model.py` re-exports the
 model; `test_demo_parity.py` checks the browser code against the server; `test_demo_e2e.py` clicks through the pages.
 
-## Hugging Face Space
+## Hugging Face
 
-The private Space `danvisimhadri/GenerativeTowns` runs the full demo on ZeroGPU and holds the project's own weights. Its
-sources are in `hf/space/`: `app.py` is a `gradio.Server` app over `town_generate_service`, `inference_service` and
-`footprint_extract_service`; `web/space.js` sends the pages' GPU requests through Gradio's client. `hf/build_space.sh
-<dir>` assembles it (files keep their repository paths) and `bash hf/push_space.sh` publishes it; run that again after
-changing the app, the services, the web pages or the weights. To try it locally, build it into a directory and run
-`python app.py` there with `hf/space/requirements.txt` and `gradio==6.33.0` installed (Python 3.12).
+| repository | holds |
+|---|---|
+| Space `danvisimhadri/GenerativeTowns` (private) | The demo on ZeroGPU: code, paper and videos, no weights |
+| Model `danvisimhadri/sdfusion-massing-weights` (private) | Current weights under their repository paths; the list the demo loads is `WEIGHTS` in `hf/space/app.py` |
+| Model `danvisimhadri/SDFUSION` (public) | The older SDFusion checkpoints, the dense-volume model, the demo-serving stack |
+| Dataset `danvisimhadri/sdfusion-massing-data` (private) | The corpus. `real_massing_v1/` is an older 36,818-row snapshot; `real_massing_v1_paper/` has the meshes and identity of the paper's 35,776 rows |
 
-A Space is capped at 1 GB, so the 7.2 GB dense-volume model (`weights/massing-vecset/stage3a_lod2_deployed.pth`) and the
-sculptor's snap, render and texture models are not in it; the dense-volume model has no copy off this machine's scratch.
-If the Space is ever made public, link it from the Weights section of `site/index.html`.
+The Space's sources are in `hf/space/`: `app.py` is a `gradio.Server` app over `town_generate_service`,
+`inference_service` and `footprint_extract_service`; `web/space.js` sends the pages' GPU requests through Gradio's
+client. `hf/build_space.sh <dir>` assembles it and `bash hf/push_space.sh` publishes it. It downloads its weights at
+start-up with the `HF_TOKEN` secret (read access). To change a model, upload it to the weights repository under the same
+path and restart the Space; `height_fields.npz` is uploaded compressed. To try the Space locally, build it into a
+directory and run `python app.py` there with `hf/space/requirements.txt` and `gradio==6.33.0` (Python 3.12), logged in
+with `hf auth login`. `hf/export_corpus.py` writes the paper's full corpus (32 GB) as a standalone directory.
 
 ## 9. Traps
 

@@ -21,17 +21,16 @@ Right: the same rules without it.*
 - [Paper draft](docs/research/paper/gentowns.pdf): the approaches side by side. It does not name a winner.
 - [Project guide](docs/PROJECT_GUIDE.md): what each component does, how to run it and where its results are.
 
-The trained weights and the full demo (town map, comparison, SDF Sculptor, voxel placement) are in the private Hugging
-Face Space [`danvisimhadri/GenerativeTowns`](https://huggingface.co/spaces/danvisimhadri/GenerativeTowns), so they need
-access from the authors. With access (and `git lfs`), clone it and copy its weights into this repository; they keep the
-same paths:
+The full demo (town map, comparison, SDF Sculptor, voxel placement) is the private Hugging Face Space
+[`danvisimhadri/GenerativeTowns`](https://huggingface.co/spaces/danvisimhadri/GenerativeTowns). The weights are in the
+private model repository `danvisimhadri/sdfusion-massing-weights`, under the same paths as here, so with access:
 
 ```bash
-git clone https://huggingface.co/spaces/danvisimhadri/GenerativeTowns ../hf-space
-cp -r ../hf-space/weights ../hf-space/outputs .
+hf download danvisimhadri/sdfusion-massing-weights --include 'weights/*' 'outputs/*' 'voxel-placement/*' --local-dir .
 ```
 
-The Space does not include the SDFusion VQ-VAE release or the 7.2 GB dense-volume model, which is over its 1 GB limit.
+The older SDFusion checkpoints, including the dense-volume model, are in the public `danvisimhadri/SDFUSION`; the corpus
+is in the private dataset `danvisimhadri/sdfusion-massing-data` (`real_massing_v1_paper/` is the paper's version).
 
 ## The three serving surfaces
 
