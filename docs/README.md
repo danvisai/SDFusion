@@ -26,7 +26,6 @@ Start with the first four rows. Everything else is the evidence behind them.
 | [`gpu-performance/`](gpu-performance/) | GPU timing notes |
 | [`DATA_SOURCES.md`](DATA_SOURCES.md) | The corpus sources (3DBAG, NRW, PLATEAU, BuildingWorld) and their licences |
 | [`HYBRID_PIPELINE_PLAN.md`](HYBRID_PIPELINE_PLAN.md), [`SDFUSION_OUTPUT_IMPROVEMENT_AUDIT_2026-07-13.md`](SDFUSION_OUTPUT_IMPROVEMENT_AUDIT_2026-07-13.md) | Earlier plan and audit |
-| [`SESSION-HANDOVER-2026-07-29.md`](SESSION-HANDOVER-2026-07-29.md), [`SESSION-HANDOVER-2026-08-03.md`](SESSION-HANDOVER-2026-08-03.md) | Dated hand-over notes |
 | [`agents/`](agents/) | How issues are tracked and triaged (GitHub Issues) |
 | [`../execution/artifacts/`](../execution/artifacts/) | The numerical evidence (JSON) the paper and results cite |
 | [`../site/`](../site/) | The project page, with videos in `media/` and the paper PDF in `paper/` |

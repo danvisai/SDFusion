@@ -73,7 +73,6 @@ Training and data notes: [`data/README.md`](data/README.md) (the one common data
 | [`data/`](data/README.md), `weights/`, `outputs/` | Large files, not in git (see Setup). |
 | `execution/artifacts/` | Numerical evidence (JSON) that the paper and docs cite. |
 | `external/` | Third-party code: Dora, CLIP, Hunyuan3D-2 and others. |
-| `legacy/` | History; do not build on it. |
 
 Hugging Face: the public model [`danvisimhadri/SDFUSION`](https://huggingface.co/danvisimhadri/SDFUSION) holds the older
 checkpoints and the demo-serving bundle; the private repositories hold the weights
@@ -187,7 +186,7 @@ C2's comparative evidence effort is inactive.
 | `methods/height_field/recover_massing_programs.py` | Program fitting, replay and block coordination |
 | `methods/evaluation/eval_massing_arms.py` | Shared massing measurements and pinned evaluation |
 | `docs/wayfinding/`, `execution/artifacts/` | Dated decisions/results and numerical evidence |
-| `legacy/`, dated handovers, `tickets.md` | Historical material, not the current queue |
+| `tickets.md` | Historical material, not the current queue |
 
 ## Verification
 

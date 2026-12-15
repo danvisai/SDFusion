@@ -63,7 +63,6 @@ program ─> EditableBuilding ─> add / undo / delete / replace operations ─>
 | `tools/blender_addon/` | Blender bridge (see its README) |
 | `external/` | Third-party code (Dora, Hunyuan3D-2 and others); not all in git |
 | `data/`, `weights/`, `outputs/` | Large files, mostly not in git |
-| `legacy/` | History. Do not build on it |
 
 ## 4. Components
 
