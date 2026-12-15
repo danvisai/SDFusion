@@ -29,7 +29,7 @@ weights and the third-party Dora checkpoint are separate downloads.
 ```bash
 git clone https://github.com/danvisai/SDFusion.git
 cd SDFusion
-git checkout massing-solid-gate-retrain      # the active branch; `main` is far behind
+# main is the current branch (the code is organized as methods/<name>/; see README.md)
 ```
 
 ## 2. Environment

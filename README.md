@@ -1,36 +1,84 @@
 # GenerativeTowns
 
-Generate building massing from footprint polygons and height, with an architectural editing and
-detail-composition research stack built on [SDFusion](https://github.com/yccyenchicheng/SDFusion).
-The intended building representation is a symbolic recipe; the newer town-generation service
-currently returns meshes and has not yet connected generated programs to recipe editing.
+**Generative Towns turns a map into a town.** Give it building footprints (drawn, or read from a map image) and heights, and
+it produces a 3D massing for every building, ready to edit, detail and export. The research question is how best to
+generate clean, solid, plausible building massing from a footprint, so the repository keeps every approach we tried side
+by side, with the same data and the same scorers, instead of declaring one the winner.
 
-**Start with [the reconciled project state](docs/PROJECT_STATE.md)** for what is implemented,
-measured, served, and still open. [CONTEXT.md](CONTEXT.md) records the thesis and vocabulary;
-[INTEGRATION_STATE.md](docs/INTEGRATION_STATE.md) maps the actual code boundaries.
-Original upstream documentation is preserved in [README_UPSTREAM.md](README_UPSTREAM.md).
+The approaches (each is a folder under [`methods/`](methods/)):
 
-## Project page, paper and weights
+| Approach | In one line |
+|---|---|
+| [`height_field`](methods/height_field/) | A small U-Net predicts a height per footprint cell, then a roof program. Fast; runs in the browser. |
+| [`footprint_diffusion`](methods/footprint_diffusion/) | SDFusion diffusion conditioned on the footprint, and SDEdit. |
+| [`dense_volume`](methods/dense_volume/) | 64^3 latent diffusion over a whole SDF volume, with learned refiners. |
+| [`latent_set`](methods/latent_set/) | Diffusion over a set of latent tokens decoded by a frozen Dora-VAE. |
+| [`detail_composition`](methods/detail_composition/) | A coarse monolith plus a library of real architectural elements. |
+| [`voxel_placement`](methods/voxel_placement/) | Blocks placed one at a time, each checked by a learned validator. |
+| [`sculptor`](methods/sculptor/) | Sculpt an SDF building in the browser; a generative snap adds architecture. |
+| [`town_service`](methods/town_service/) | Footprint image to a whole town, with export. |
 
 ![Voxel placement: a building a third, two thirds and fully placed block by block, and the same rules without the validator](site/img/fig_voxel.png)
 
-*Voxel placement, one of the approaches: a learned validator picks each block ([video](https://danvisai.github.io/SDFusion/#voxel)).
-Right: the same rules without it.*
+*Voxel placement: a learned validator picks each block ([video](https://danvisai.github.io/SDFusion/#voxel)). Right: the same rules without it.*
 
 - [Project page](https://danvisai.github.io/SDFusion/): videos, each approach explained, and a height-field demo that runs in the browser.
-- [Paper draft](docs/research/paper/gentowns.pdf): the approaches side by side. It does not name a winner.
-- [Project guide](docs/PROJECT_GUIDE.md): what each component does, how to run it and where its results are.
+- [Paper](docs/research/paper/gentowns.pdf) (source in [`docs/research/paper/`](docs/research/paper/)): the approaches side by side. It does not name a winner.
+- [Full demo on Hugging Face](https://huggingface.co/spaces/danvisimhadri/GenerativeTowns) (private Space; town map, arm comparison, SDF Sculptor, voxel placement).
+- Built on [SDFusion](https://github.com/yccyenchicheng/SDFusion); its original README is [README_UPSTREAM.md](README_UPSTREAM.md).
 
-The full demo (town map, comparison, SDF Sculptor, voxel placement) is the private Hugging Face Space
-[`danvisimhadri/GenerativeTowns`](https://huggingface.co/spaces/danvisimhadri/GenerativeTowns). The weights are in the
-private model repository `danvisimhadri/sdfusion-massing-weights`, under the same paths as here, so with access:
+## Setup
+
+You need Linux, Python 3.9, git, and a CUDA GPU for anything beyond the height-field arm (an A100 80 GB was used; nothing needs more than 25 GB).
 
 ```bash
-hf download danvisimhadri/sdfusion-massing-weights --include 'weights/*' 'outputs/*' 'voxel-placement/*' --local-dir .
+git clone https://github.com/danvisai/SDFusion.git && cd SDFusion
+
+# 1. Environment (exact versions that produced the results)
+python3.9 -m venv sdfusion
+./sdfusion/bin/pip install -r requirements-frozen.txt --extra-index-url https://download.pytorch.org/whl/cu126
+#    each method also lists just what it needs: methods/<name>/requirements.txt
+
+# 2. Weights: log in once, then fetch what a method needs (the weights repository is private)
+./sdfusion/bin/pip install huggingface_hub && ./sdfusion/bin/hf auth login
+./sdfusion/bin/python methods/fetch_weights.py --list          # what each method needs, with sizes
+./sdfusion/bin/python methods/fetch_weights.py height_field    # or --all
+
+# 3. Third-party code and codec (latent_set, town_service): see REPRODUCING.md section 3
+#    external/Dora and external/dora_vae_1_1.ckpt
+
+# 4. Data: only needed to train or evaluate. See data/README.md
 ```
 
-The older SDFusion checkpoints, including the dense-volume model, are in the public `danvisimhadri/SDFUSION`; the corpus
-is in the private dataset `danvisimhadri/sdfusion-massing-data` (`real_massing_v1/` holds the paper's buildings).
+Then run something:
+
+```bash
+./methods/run                                              # list the methods
+./methods/run sculptor -m uvicorn inference_service:app --port 8099    # SDF Sculptor, open /sculpt.html
+./methods/run town_service -m uvicorn town_generate_service:app --port 8767    # town editor, open /
+./methods/run height_field --test                          # a method's tests
+```
+
+Training and data notes: [`data/README.md`](data/README.md) (the one common data file every method reads) and each method's
+`README.md`. [REPRODUCING.md](REPRODUCING.md) has the long version, including rebuilding the corpus.
+
+## Where things are
+
+| Path | What |
+|---|---|
+| [`methods/`](methods/) | One folder per method: code, tests, README, `requirements.txt`, `weights.txt`, `DEPENDS`. `common/` is shared code, `evaluation/` the neutral scorers. |
+| [`docs/`](docs/README.md) | All documentation; [docs/README.md](docs/README.md) is the directory of it. |
+| [`site/`](site/) | The project page (GitHub Pages): videos, figures, paper PDF, browser demo. |
+| [`hf/`](hf/) | Builds and publishes the Hugging Face Space and the data export. |
+| [`data/`](data/README.md), `weights/`, `outputs/` | Large files, not in git (see Setup). |
+| `execution/artifacts/` | Numerical evidence (JSON) that the paper and docs cite. |
+| `external/` | Third-party code: Dora, CLIP, Hunyuan3D-2 and others. |
+| `legacy/` | History; do not build on it. |
+
+Hugging Face: the public model [`danvisimhadri/SDFUSION`](https://huggingface.co/danvisimhadri/SDFUSION) holds the older
+checkpoints and the demo-serving bundle; the private repositories hold the weights
+(`danvisimhadri/sdfusion-massing-weights`) and the corpus (`danvisimhadri/sdfusion-massing-data`, `real_massing_v1/`,
+the paper's 35,776 buildings).
 
 ## The three serving surfaces
 
@@ -143,19 +191,17 @@ C2's comparative evidence effort is inactive.
 
 ## Verification
 
-CPU/headless checks cover geometry, program replay, validity helpers and model contracts:
+Every method has its tests; the folder boundaries are checked too:
 
 ```bash
-env -u LD_PRELOAD -u LD_LIBRARY_PATH ./sdfusion/bin/python -m unittest \
-    scene.test_sdf_edit test_recover_massing_programs \
-    test_train_height_map_generator
-env -u LD_PRELOAD -u LD_LIBRARY_PATH ./sdfusion/bin/python \
-    methods/town_service/test_town_generate.py --geometry-only
+./methods/run height_field --test      # or any other method
+python methods/check_boundaries.py     # fail if a folder imports one it does not declare
 ```
 
-The older demo's `test_branches.py` and `test_sculpt_flows.py` require its live service and
-weights. The town test without `--geometry-only` loads real A2/Dora models.
-Passing headless tests does not prove trained-model quality, visual acceptance, or live GPU serving.
+`methods/sculptor/test_branches.py` and `test_sculpt_flows.py` need the sculpt service running on port 8099
+(`./methods/sculptor/run_sculpt.sh 8099`). `methods/height_field/test_demo_e2e.py` clicks through the project page in
+Chromium and Firefox and needs `playwright`. The town test without `--geometry-only` loads real A2/Dora models.
+Passing tests do not prove trained-model quality, visual acceptance or live GPU serving.
 
 ## Documentation and work tracking
 
