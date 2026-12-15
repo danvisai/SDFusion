@@ -14,19 +14,19 @@ frozen library configuration used by the 100% decomposition arm.
 
 ## Answer
 
-**Safety catch before building anything:** `scene/element_lib.py`'s `LIB = REPO /
+**Safety catch before building anything:** `methods/common/scene/element_lib.py`'s `LIB = REPO /
 "data/element_library_v1"` is the LIVE path the deployed sculptor/server reads elements from
-(`scripts/server/element_fit.py`). That directory on disk predates ticket 03/04 entirely (built
+(`methods/sculptor/element_fit.py`). That directory on disk predates ticket 03/04 entirely (built
 `aa376a4`/`d781bb4`, before the sealed split existed) and has no `manifest.json` at all — so it is
 almost certainly not leakage-safe against `data/splits_v1/test.json`. This experiment build
 therefore writes to a SEPARATE path, `data/element_library_train100_v1/`, never touching the
 production directory (verified: `elements_f16.npy`/`meta.json` mtimes unchanged after this run).
 Whether/when to refresh the live path is a product decision out of this ticket's scope.
 
-**Built:** extended `scripts/foundations/build_element_library.py` (ticket 04's leakage-safe
+**Built:** extended `methods/detail_composition/build_element_library.py` (ticket 04's leakage-safe
 builder — no new script) with `crop_solidity`, `scale_rel`, and `distribution_stats` (TDD, 9 new
 contract tests, 16/16 total in the file). `crop_solidity` is verified byte-identical (max abs diff
-0.0 over a 200-element cross-check) to `scripts/server/element_fit.py`'s `_solidity` fallback
+0.0 over a 200-element cross-check) to `methods/sculptor/element_fit.py`'s `_solidity` fallback
 formula — one definition, measured at build time here instead of lazily cached at serve time.
 
 **Frozen library configuration** (recorded per-build in `manifest.json.frozen_config`, unchanged

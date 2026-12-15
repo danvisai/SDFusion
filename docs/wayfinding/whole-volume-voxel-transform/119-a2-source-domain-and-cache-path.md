@@ -67,7 +67,7 @@ architecture rather than sealed defect cavities, and concluded the decision coho
 BuildingWorld. That left open whether the legacy population could serve instead. It cannot, and the
 margin is not close.
 
-[`census_legacy_void_signal.py`](../../../scripts/foundations/census_legacy_void_signal.py)
+[`census_legacy_void_signal.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/census_legacy_void_signal.py)
 censuses **every** row the frozen A2 can condition on, rather than sampling, reusing the committed
 `hollow_shell_voxels()` reachability contract and the same below-roofline gap mask as the
 BuildingWorld verification.

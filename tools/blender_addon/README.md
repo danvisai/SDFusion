@@ -62,5 +62,5 @@ version, here 3.9–3.11; torch is fairly tolerant). The Generate panel shows
 
 Scaffold. Validated: the compute bridge (`tools/blender_addon/test_bridge.py`) generates +
 edits at ~10 ms outside Blender. Not yet validated inside Blender (no Blender on the HPC
-node). TODO: OSM-tile import operator (drive `scene/extract_osm.py` → many buildings),
+node). TODO: OSM-tile import operator (drive `methods/town_service/extract_osm.py` → many buildings),
 drag-to-place via modal raycast, materials, and the trained `/refine_with_edit` model.

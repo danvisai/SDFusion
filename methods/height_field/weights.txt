@@ -1,0 +1,5 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py height_field)
+danvisimhadri/sdfusion-massing-weights  weights/massing-heightmap/heightmap_ce.pt  13.5
+danvisimhadri/sdfusion-massing-weights  outputs/height_map_generator/heightmap_ce_slope.pt  13.5
+danvisimhadri/sdfusion-massing-weights  outputs/height_map_generator/heightmap_program.pt  13.6
+danvisimhadri/sdfusion-massing-weights  outputs/height_map_generator/height_fields.npz  10.5

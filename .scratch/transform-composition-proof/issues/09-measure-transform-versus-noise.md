@@ -15,7 +15,7 @@ the predicted transform advantage holds.
 
 ## Answer
 
-**Built:** `scripts/eval/transform_vs_noise.py` (TDD, 7 contract tests for the two pure seams —
+**Built:** `methods/evaluation/transform_vs_noise.py` (TDD, 7 contract tests for the two pure seams —
 footprint-extrude blockout construction and Stage3a-training-leakage classification; model
 inference is GPU/checkpoint-dependent and verified by the real run below, matching this project's
 established convention for that kind of code).

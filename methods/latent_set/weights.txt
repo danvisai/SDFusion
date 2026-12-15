@@ -1,0 +1,6 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py latent_set)
+danvisimhadri/SDFUSION  massing-vecset/vecset_v4_surf.pth  197.8
+danvisimhadri/SDFUSION  massing-vecset/vecset_v5_surfband_step240000.pth  197.8
+danvisimhadri/SDFUSION  massing-vecset/vecset_v5_surfband_step230000.pth  197.8
+danvisimhadri/SDFUSION  massing-vecset/vecset_v5_surfband_step220000.pth  197.8
+danvisimhadri/SDFUSION  massing-vecset/vecset_v3_pair_long_step180000.pth  197.8

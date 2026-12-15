@@ -39,7 +39,7 @@ texture bake, its real-house massing source, and the dense-volume diffusion mode
 |---|---|
 | [`sdfusion-massing-weights`](https://huggingface.co/danvisimhadri/sdfusion-massing-weights) | Every model this demo runs, plus the other latent-set and voxel placement checkpoints. The demo downloads what it needs at start-up. |
 | [`SDFUSION`](https://huggingface.co/danvisimhadri/SDFUSION) | The earlier SDFusion line, including the dense-volume conditional diffusion model (an earlier version of our work). |
-| [`sdfusion-massing-data`](https://huggingface.co/datasets/danvisimhadri/sdfusion-massing-data) | The building corpus. `real_massing_v1_paper/` is the version the paper uses. |
+| [`sdfusion-massing-data`](https://huggingface.co/datasets/danvisimhadri/sdfusion-massing-data) | The building corpus. `real_massing_v1/` is the version the paper uses. |
 
 While these are private, running a copy of this Space needs a Hugging Face token with read access to them in the
 `HF_TOKEN` secret.

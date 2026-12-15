@@ -26,14 +26,14 @@ Footprint mask, `height_m`, region id from `real.h5`; 26,064 train rows; scored 
 1. **Label**: per-column carve depth `d = extent - top`, classified over 64 levels (cross-entropy,
    not MSE: MSE returns a mean roof nobody built).
 2. **Net**: small footprint-conditioned CNN, ~16 min on one A100 for 40 epochs
-   (`scripts/foundations/train_height_map_generator.py`, `--objective ce`).
+   (`methods/height_field/train_height_map_generator.py`, `--objective ce`).
 3. **Decode**: median decode. Depth is clamped to `[1, extent]`, so the arm is purely subtractive and
    `extra` can never be worse than doing nothing.
 4. **Optional fuse**: `--fit_decode` runs the prediction back through the program fitter, trading a
    little surplus for 5.5x less degeneration.
-5. **Realize**: `scene/sdf_edit.py` compiles operations to an SDF; operations keep stable IDs and are
+5. **Realize**: `methods/common/scene/sdf_edit.py` compiles operations to an SDF; operations keep stable IDs and are
    individually editable (bidirectional Layer/Ramp edits, #140).
-6. **Fit**: `scripts/foundations/recover_massing_programs.py` (beam search, K = 4 or 16).
+6. **Fit**: `methods/height_field/recover_massing_programs.py` (beam search, K = 4 or 16).
 
 ## Outputs and results (n = 411)
 | arm | missing | extra | degen. | 3D IoU |
@@ -71,4 +71,4 @@ Records: `docs/wayfinding/solid-first-subtractive-modeling/` (#10, #126, #127, #
 Open: #181 five-arm scorecard (H1a), #2 integration, #154 void annotations.
 
 ## Verify
-`bash verify.sh` (unit/contract tests) and the end-to-end reproduction in `../VERIFICATION.md`.
+`./methods/run height_field --test` (unit/contract tests).

@@ -360,7 +360,7 @@ Paths mirror the repo layout, so `demo-serving/` unpacks straight over a clone:
 ```bash
 hf download danvisimhadri/SDFUSION --include 'demo-serving/*' --local-dir /tmp/demo
 cp -r /tmp/demo/demo-serving/* .          # into the repo root
-./scripts/server/run_web_demo.sh 8099
+./methods/sculptor/run_web_demo.sh 8099
 ```
 
 ⚠️ The two snap-prior checkpoints are the **same finetune run** at different steps — the guide is

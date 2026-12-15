@@ -19,10 +19,10 @@ kill-gate condition ("does not win on detail fidelity while retaining comparable
 fidelity") triggers. Per the PRD, this stops the equal-data scaling curve and requires
 diagnosing the failure rather than retrofitting the hypothesis.
 
-`scripts/foundations/generate_monolith_arm.py` generated `monolith_v3`'s held-out outputs on the
+`methods/detail_composition/generate_monolith_arm.py` generated `monolith_v3`'s held-out outputs on the
 same 277-id `data/splits_v1/test.json` population ticket 12's decomposition arm already used
 (**277/277 succeeded, 0 failures**, `ddim_steps=1000` per ticket 11's own finding).
-`scripts/foundations/decide_c2_kill_gate.py` then ran both arms' final outputs plus the real
+`methods/sculptor/decide_c2_kill_gate.py` then ran both arms' final outputs plus the real
 target through one shared neutral render+FID+IoU harness and applied the PRD's preregistered
 rule. Full results in `execution/artifacts/c2_kill_gate_decision.json`; montage at
 `outputs/c2_kill_gate/montage.png` (not committed — `*.png` is gitignored repo-wide, matching
@@ -86,13 +86,13 @@ with the non-collapsed 74% substantially outperforming decomposition on full-vol
 
 Discovered as a side effect of ticket 17's manual 2AFC pilot, not part of this ticket's original
 scope, and now formalized as a reproducible check:
-`scripts/foundations/diagnose_monolith_collapse.py` /
+`methods/detail_composition/diagnose_monolith_collapse.py` /
 `execution/artifacts/monolith_collapse_diagnosis.json`.
 
 **The 73 near-empty outputs are not independently collapsed noise — they are byte-identical, one
 single fixed grid, all 73 of them (`n_distinct_grids_among_near_empty=1`).** This traces cleanly to
 the coarse conditioning input: `GaussianDiffusion.ddim_sample`'s own contract is "equal inputs +
-equal seed → bit-identical output" (`models/monolith_diffusion.py`), and
+equal seed → bit-identical output" (`methods/detail_composition/monolith_diffusion.py`), and
 `generate_monolith_arm.py` passes the same fixed `seed=0` for every building. All 73 near-empty
 outputs have an exactly zero-occupancy coarse input (`mean=0.0, max=0.0`); all 204 non-empty
 outputs have strictly positive coarse-input occupancy (`min=1.1e-6`) — a clean, total separation,

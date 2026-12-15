@@ -5,10 +5,10 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from scripts.server import town_generate_service as town
-from scripts.voxel_placement import generate as G
-from scripts.voxel_placement import legal_mask as L
-from scripts.voxel_placement import validator as V
+import generate as G
+import legal_mask as L
+import town_generate_service as town
+import validator as V
 
 ROOT = Path(town.__file__).resolve().parents[2]
 CKPT = next((p for p in (ROOT / "voxel-placement" / "runs/A/model.pt", ROOT.parent / "vp_data/runs/A/model.pt")

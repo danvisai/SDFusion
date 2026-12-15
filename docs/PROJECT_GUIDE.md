@@ -53,20 +53,13 @@ program ─> EditableBuilding ─> add / undo / delete / replace operations ─>
 
 | Path | Contents |
 |---|---|
-| `scene/` | Geometry core: SDF primitives, edit engine, recipes, detail, OSM parsing, Gaussian splats |
-| `models/`, `models/networks/` | Model wrappers and network architectures |
-| `datasets/` | PyTorch datasets |
-| `scripts/foundations/` | Research pipeline: ingest, splits, training, evaluation, diagnostics |
-| `scripts/server/` | The three web services and their pages |
-| `scripts/eval/` | Proof experiments: FID, transform-vs-noise, sculpt sweep, two-alternative study |
-| `scripts/appearance/` | Texture and neural appearance |
-| `scripts/voxel_placement/` | Build-order validator, policies, reinforcement learning, viewers |
-| `scripts/*.py` | Older one-off trainers, ingest, and Hunyuan/OSM pipelines |
-| `utils/`, `options/`, `preprocess/`, `configs/` | Inherited SDFusion support code and configs |
+| `methods/<name>/` | One research method each: code, README, requirements.txt, weights.txt, DEPENDS (see the table in the README) |
+| `methods/common/` | Shared code that imports no method: `scene/` (SDF primitives, edit engine, recipes, detail), `models/`, `datasets/`, `utils/`, `configs/`, `web/` pages |
+| `methods/evaluation/` | Neutral scorers: eval harness, FID, transform-vs-noise, facade renders |
+| `methods/run`, `fetch_weights.py`, `check_boundaries.py` | Launcher with per-method import path, weight download, folder-boundary check |
 | `execution/artifacts/` | Numerical evidence (JSON). Cite these, not memory |
 | `docs/wayfinding/` | One dated record per question: what was asked, the bar, the result |
 | `.scratch/` | Records of the C2 transform/composition proof |
-| `launchers/` | Shell launchers for long training runs |
 | `tools/blender_addon/` | Blender bridge (see its README) |
 | `external/` | Third-party code (Dora, Hunyuan3D-2 and others); not all in git |
 | `data/`, `weights/`, `outputs/` | Large files, mostly not in git |
@@ -76,7 +69,7 @@ program ─> EditableBuilding ─> add / undo / delete / replace operations ─>
 
 ### 4.1 Data
 
-**Ingest.** `scripts/ingest_3dbag.py` (Netherlands) and `scripts/foundations/ingest_citygml_lod2.py --source nrw|plateau`
+**Ingest.** `methods/common/ingest_3dbag.py` (Netherlands) and `methods/data_pipeline/ingest_citygml_lod2.py --source nrw|plateau`
 (Germany, Japan) write `data/real_massing_v1/real.h5` with `sdf`, `footprint`, `height_m`, `source_id`, `bag_id`,
 `source_key` and class/style fields. `ingest_surfaces.py` recovers the surface meshes that `real.h5` does not store.
 Licences and required credits are in [DATA_SOURCES.md](DATA_SOURCES.md) and `data_sources.py`.
@@ -89,7 +82,7 @@ Japanese buildings are flat, and so was every row in a 300-row sample. Roof resu
 buildings only. See `docs/research/voxelizing-generated-massing.md`.
 
 **Splits and protection.** `stratified_split.py` (region and tile stratified, 26,064 / 2,592 / 7,120),
-`buildingworld_stratified_split.py`, `corpus_ledger.py`, and `utils/frozen_corpus.py`, which guards the row
+`buildingworld_stratified_split.py`, `corpus_ledger.py`, and `methods/common/utils/frozen_corpus.py`, which guards the row
 identities the pinned held-out set depends on. There are two different splits: the pinned 714 and the #153 split.
 Say which one a number uses.
 
@@ -97,7 +90,7 @@ Say which one a number uses.
 `assign_buildingworld_region_buckets.py`, `buildingworld_baseline.py`, `recover_program_labels_buildingworld.py`.
 The data is ingested, but no retrain on it has passed its gates.
 
-### 4.2 Editable geometry (`scene/`)
+### 4.2 Editable geometry (`methods/common/scene/`)
 
 | Module | Role |
 |---|---|
@@ -111,12 +104,12 @@ The data is ingested, but no retrain on it has passed its gates.
 
 ### 4.3 Height-map generator and program fitter (the main line)
 
-`scripts/foundations/train_height_map_generator.py` holds the models, training, decoding, every baseline and the
+`methods/height_field/train_height_map_generator.py` holds the models, training, decoding, every baseline and the
 scorecard. Arms: `ce` (per-cell classification over 64 depths; `--median_decode` is the accepted reading), `mse`,
 `quantile`, `planes`, `program` (predicts assignment, type and plane slots), and slope variants. `--fit_decode`
 refits a prediction through the program fitter.
 
-`scripts/foundations/recover_massing_programs.py` is the fitter. It is a greedy or beam search, not a learned model.
+`methods/height_field/recover_massing_programs.py` is the fitter. It is a greedy or beam search, not a learned model.
 `Layer` flattens a region to a height, `Ramp` fits a tilted plane, `CutRoof` erodes from the footprint edge.
 
 Supporting: `eval_massing_arms.py` (the shared harness), `carving_trace.py` (step-by-step images),
@@ -126,16 +119,16 @@ Supporting: `eval_massing_arms.py` (the shared harness), `carving_trace.py` (ste
 
 ### 4.4 Latent-set diffusion (A2)
 
-`models/shape_codec.py` (codec contract; Dora-VAE and the dense VQ-VAE adapters) →
-`precompute_vecset_latents.py` (surfaces to latent tokens) → `scripts/train_vecset.py` with
-`models/networks/vecset_denoiser.py` → `vecset_projection.py` (partial noise on a blockout latent, then denoise).
+`methods/common/models/shape_codec.py` (codec contract; Dora-VAE and the dense VQ-VAE adapters) →
+`precompute_vecset_latents.py` (surfaces to latent tokens) → `methods/latent_set/train_vecset.py` with
+`methods/common/models/networks/vecset_denoiser.py` → `vecset_projection.py` (partial noise on a blockout latent, then denoise).
 `token_alignment.py` and `align_cache.py` fix token order between blockout and real pairs. The `probe_*` and
 `diagnose_*` scripts are the investigations into why it degrades its input. Still the town service's default arm.
 
 ### 4.5 Dense-grid SDFusion models
 
-`models/sdfusion_*`, `stage3a_model.py`, `monolith_diffusion.py`, `datasets/stage3a_dataset.py`,
-`datasets/monolith_pair_dataset.py`. Inherited SDFusion latent diffusion and the conditional massing models from
+`models/sdfusion_*`, `stage3a_model.py`, `monolith_diffusion.py`, `methods/common/datasets/stage3a_dataset.py`,
+`methods/detail_composition/monolith_pair_dataset.py`. Inherited SDFusion latent diffusion and the conditional massing models from
 phases A and B. `refine.py`, `train_refiner.py`, `train_latent_corrector.py` try to sharpen surfaces.
 
 ### 4.6 Recipe and detail models
@@ -144,7 +137,7 @@ A recipe head (`recipe_param_diffusion.py`, `diff_recipe.py`, served by `recipe_
 recipe parameters. Detail uses `part_layout_planner.py`, `part_set_refiner.py`, `element_fit.py` (retrieve and fit),
 `ornaments.py`, `facade_recohere.py`, `paint_relief.py` (sketch to relief).
 
-### 4.7 Voxel placement (`scripts/voxel_placement/`)
+### 4.7 Voxel placement (`methods/voxel_placement/`)
 
 A newer line that builds a building block by block. `build_dataset.py`, `train_validator.py`, `validator.py`
 (judges whether a placement is plausible), `legal_mask.py`, `generate.py`, `policy.py`, `rl_policy.py`,
@@ -156,23 +149,23 @@ exploited.
 
 ### 4.8 SDF Sculptor (editing a solid)
 
-`scripts/server/web/sculpt.html`, served by `inference_service.py`. Generate a base building (procedural recipe,
+`methods/common/web/sculpt.html`, served by `inference_service.py`. Generate a base building (procedural recipe,
 3D BAG retrieval, or recipe plus AI snap), add or subtract primitives with on-screen handles, then
 **Make it architecture** (`/interpret_mass`, `layout_detail.interpret_mass`) turns the placed mass into a window,
 door, dormer, tower, wing and so on, mostly by geometric rules with a learned planner override and BuildingNet
 retrieval for some parts. Bake exports a `.glb`. It edits a volume plus a primitive list, not the typed height-field
 program, and it does not use the height-map generator.
 
-Run: `./sdfusion/bin/python -m uvicorn scripts.server.inference_service:app --port 8099`, open `/sculpt.html`.
-Check: `scripts/server/test_sculpt_flows.py` (set `SCULPT_URL` for another port). On 2026-12-14 it passed 18 of 19: detail
+Run: `./methods/run sculptor -m uvicorn inference_service:app --port 8099`, open `/sculpt.html`.
+Check: `methods/sculptor/test_sculpt_flows.py` (set `SCULPT_URL` for another port). On 2026-12-14 it passed 18 of 19: detail
 re-cohere (`/recohere_details`) fails because `outputs/part_set_refiner/refiner.pth` is gone, and it cannot be
 retrained until the BuildingNet grids and `part_instances.npz` are restored.
 Video: `site/media/demo_town_arms_sculptor.mp4` (town editor, generator comparison, sculptor).
 
 ### 4.9 Appearance
 
-`scripts/appearance/texture_bake.py` (textured asset for Unreal), `gbuffer_neural_render.py`,
-`relief_displace.py`, `scripts/server/neural_appearance.py`, `town_export.py` (glTF export).
+`methods/sculptor/texture_bake.py` (textured asset for Unreal), `gbuffer_neural_render.py`,
+`relief_displace.py`, `methods/sculptor/neural_appearance.py`, `town_export.py` (glTF export).
 
 ## 5. The three services
 
@@ -192,29 +185,27 @@ All commands run from the repository root. Two Python environments exist (`sdfus
 here, and `venv/`). Unset `LD_PRELOAD` and `LD_LIBRARY_PATH` as shown.
 
 ```bash
-P="env -u LD_PRELOAD -u LD_LIBRARY_PATH ./sdfusion/bin/python"
-
 # All method tests (slow: well over 20 minutes), or one method
-bash docs/research/mig2026_poster/methods/run_all.sh
-bash docs/research/mig2026_poster/methods/m5-height-map-program/verify.sh
+for m in $(ls methods | grep -v '\.'); do ./methods/run $m --test; done
+./methods/run height_field --test
 
 # Score the shipped generator and baselines on the pinned 714 (a few minutes on an A100)
-$P scripts/foundations/train_height_map_generator.py \
+./methods/run height_field train_height_map_generator.py \
   --ckpt heightmap_ce=weights/massing-heightmap/heightmap_ce.pt --median_decode --montage 0 --out result.json
 #   add --fit_decode for the fitted-program arm
 
 # Retrain it (about 16 minutes on an A100)
-$P scripts/foundations/train_height_map_generator.py --objective ce --tag heightmap_ce --epochs 40 --montage 0
+./methods/run height_field train_height_map_generator.py --objective ce --tag heightmap_ce --epochs 40 --montage 0
 
 # Program recovery (CPU). Without --allowance 0 the fitter stops once extra <= 0.02
-$P scripts/foundations/recover_massing_programs.py --max_ops 4 --beam 12 --branch 10 --montage 0
+./methods/run height_field recover_massing_programs.py --max_ops 4 --beam 12 --branch 10 --montage 0
 #   careful: this writes execution/artifacts/program_recovery_714.json, which is tracked. Pass --out to avoid that.
 
 # Town editor: startup loads the Dora codec and can take more than 5 minutes from a cold disk
-$P -m uvicorn scripts.server.town_generate_service:app --port 8767     # then http://localhost:8767/
+./methods/run town_service -m uvicorn town_generate_service:app --port 8767     # then http://localhost:8767/
 
 # Older demo (loads the whole legacy engine, about 8 minutes)
-./scripts/server/run_web_demo.sh 8099
+./methods/sculptor/run_web_demo.sh 8099
 
 # Build the poster
 cd docs/research/mig2026_poster && module load texlive/20220321 && bash build.sh
@@ -230,9 +221,9 @@ Model weights: `weights/massing-heightmap/` and `weights/massing-vecset/`. The o
 | Understand a result | `docs/wayfinding/<topic>/<ticket>-*.md`, then its `execution/artifacts/` JSON |
 | Change the metrics | `eval_massing_arms.py` |
 | Add a generator arm | `train_height_map_generator.py`, then `ARM_ORDER` in `town_generate_service.py` |
-| Add an edit operation | `scene/sdf_edit.py`, then the fitter's vocabulary |
+| Add an edit operation | `methods/common/scene/sdf_edit.py`, then the fitter's vocabulary |
 | Add a data source | a new ingester, `data_sources.py`, `DATA_SOURCES.md` |
-| See the UI | `scripts/server/web/` (`town.html`, `arms.html`, `sculpt.html`, `index.html`) |
+| See the UI | `methods/common/web/` (`town.html`, `arms.html`, `sculpt.html`, `index.html`) |
 | Know what is still open | GitHub Issues and `PROJECT_STATE.md` |
 
 Ticket numbers (`#127`) are GitHub issues in `danvisai/SDFusion`; docs and script docstrings cite them.
@@ -257,7 +248,7 @@ No approach is best at everything, and they were not all measured the same way, 
 ## Publishing the project page
 
 `site/` is the public page and the in-browser demo, deployed by `.github/workflows/pages.yml` from `main`
-(enable once under Settings, Pages, Source: GitHub Actions). `scripts/site/export_demo_model.py` re-exports the
+(enable once under Settings, Pages, Source: GitHub Actions). `methods/height_field/export_demo_model.py` re-exports the
 model; `test_demo_parity.py` checks the browser code against the server; `test_demo_e2e.py` clicks through the pages.
 
 ## Hugging Face
@@ -267,7 +258,7 @@ model; `test_demo_parity.py` checks the browser code against the server; `test_d
 | Space `danvisimhadri/GenerativeTowns` (private) | The demo on ZeroGPU: code, paper and videos, no weights |
 | Model `danvisimhadri/sdfusion-massing-weights` (private) | Current weights under their repository paths; the list the demo loads is `WEIGHTS` in `hf/space/app.py` |
 | Model `danvisimhadri/SDFUSION` (public) | The older SDFusion checkpoints, the dense-volume model, the demo-serving stack |
-| Dataset `danvisimhadri/sdfusion-massing-data` (private) | The corpus. `real_massing_v1/` is an older 36,818-row snapshot; `real_massing_v1_paper/` has the meshes and identity of the paper's 35,776 rows |
+| Dataset `danvisimhadri/sdfusion-massing-data` (private) | The corpus. `real_massing_v1/` has the meshes and identity of the paper's 35,776 rows |
 
 The Space's sources are in `hf/space/`: `app.py` is a `gradio.Server` app over `town_generate_service`,
 `inference_service` and `footprint_extract_service`; `web/space.js` sends the pages' GPU requests through Gradio's

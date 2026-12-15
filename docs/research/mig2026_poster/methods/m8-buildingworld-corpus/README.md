@@ -37,4 +37,4 @@ No retrain on the larger corpus has passed. The poster states this: "no result h
 `docs/wayfinding/buildingworld-corpus/`, `docs/wayfinding/whole-volume-voxel-transform/188-a2-retrain.md`.
 
 ## Verify
-`bash verify.sh` (tests that need `real.h5` or BuildingWorld archives skip if absent).
+`./methods/run data_pipeline --test` (tests that need `real.h5` or BuildingWorld archives skip if absent).

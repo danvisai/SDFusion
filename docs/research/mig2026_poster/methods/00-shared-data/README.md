@@ -24,7 +24,7 @@ relative to the repo root; the large files are untracked (gitignored) and live o
 | m7 | `data/element_library_v1` (677 MB), `data/detail_pairs_v1`, `data/ornaments_v1` |
 | m8 | `data/real_massing_v1/buildingworld_*`, `bw188/`, `data/buildingworld_mesh`, `data/buildingworld_wireframe`, `program_labels_buildingworld.h5` |
 | m10 | `vp_data/` (a sibling directory of the repo, outside git) |
-| m11 | OpenStreetMap tiles (fetched by `scene/extract_osm.py`) |
+| m11 | OpenStreetMap tiles (fetched by `methods/town_service/extract_osm.py`) |
 
 ## Rules every method follows
 
@@ -37,6 +37,6 @@ relative to the repo root; the large files are untracked (gitignored) and live o
 `/scratch` purges files that sit unaccessed. Evidence of that in this checkout: 542 tracked files
 (`legacy/archive_2026-07-10/**`, many `docs/wayfinding/**/*.png`, `docs/professor_report/**`) are
 missing from the old working tree, and the conda env had lost files (pymeshlab, fastapi testclient,
-cuDNN ops). The env was repaired in this session (see VERIFICATION.md). The deleted tracked files
+cuDNN ops). The env was repaired in an earlier session. The deleted tracked files
 are intact in git history on `main`; restore with `git checkout origin/main -- <path>`.
 Back up `data/real_massing_v1/` and `weights/` off-scratch before the next purge.

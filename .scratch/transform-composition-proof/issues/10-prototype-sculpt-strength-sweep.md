@@ -15,7 +15,7 @@ whether the case contract needs revision before a full run.
 
 ## Answer
 
-**Built:** `scripts/eval/sculpt_strength_sweep.py` (TDD, 7 contract tests for the pure aggregation
+**Built:** `methods/sculptor/sculpt_strength_sweep.py` (TDD, 7 contract tests for the pure aggregation
 seam — `summarize_by_strength` — plus data-shape checks on `EDIT_CASES`/`STRENGTHS`; the
 snap/render/FID pipeline itself is GPU/checkpoint-dependent and verified by the real run below,
 matching this project's established convention for that kind of code, e.g. tickets 05/09).

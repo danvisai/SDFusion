@@ -1,0 +1,16 @@
+# Town service: third-party packages this folder imports, pinned to the project environment (Python 3.9)
+fastapi==0.128.8
+gsplat==1.5.3
+h5py==3.14.0
+numpy==2.0.2
+osmnx==2.0.7
+pillow==11.3.0
+plyfile==1.1.3
+pydantic==2.13.3
+pymeshlab==2023.12.post3
+pytorch3d==0.7.8
+scikit-image==0.24.0
+scipy==1.13.1
+shapely==2.0.6
+torch==2.8.0
+trimesh==4.12.2

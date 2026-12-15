@@ -22,7 +22,7 @@ Everything before this ran on an **A100 80GB with CUDA 12.6**. The port was asse
 imports, not by assumption:
 
 **✅ What is fine**
-- `scripts/train_vecset.py` imports only numpy / torch / h5py + project modules. **Training does not
+- `methods/latent_set/train_vecset.py` imports only numpy / torch / h5py + project modules. **Training does not
   need pytorch3d.**
 - **No custom CUDA kernels anywhere in project code** — no `CUDAExtension`, no `cpp_extension.load`.
 - No flash-attn, xformers, deepspeed, apex, or bitsandbytes. The usual ROCm blockers are all absent.
@@ -44,15 +44,15 @@ imports, not by assumption:
 > **FlexiCubes** needs no build at all — it is pure PyTorch, not Kaolin-bound.
 
 **⚠️ The one real blocker — pytorch3d** ← *superseded, see above*
-- No ROCm wheels exist. Needed by `utils/util_3d.py` and `scripts/foundations/eval_massing_arms.py`
+- No ROCm wheels exist. Needed by `methods/common/utils/util_3d.py` and `methods/evaluation/eval_massing_arms.py`
   (**the harness**) for `MeshRasterizer` / `MeshRenderer`.
 - Build it **CPU-only** (`FORCE_CUDA=0`). At n=48 buildings the rasterisation cost is tolerable.
 - If the CPU build also fights you, the rendering is separable from the metrics — `fp_iou`, `missing`,
   `extra`, `vol_iou` are voxel operations and do not need pytorch3d. Only the montages do.
 
   *(Second correction: the harness no longer uses pytorch3d at all — `eval_massing_arms.render_world`
-  renders via pyrender/EGL, and `scripts/train_vecset.py` never imported it. pytorch3d is now only on
-  the superseded dense-grid path, `utils/util_3d.py` → `stage3a_model.py` / `vqvae_model.py`.)*
+  renders via pyrender/EGL, and `methods/latent_set/train_vecset.py` never imported it. pytorch3d is now only on
+  the superseded dense-grid path, `methods/common/utils/util_3d.py` → `stage3a_model.py` / `vqvae_model.py`.)*
 
 **⚠️ Do NOT `pip install -r requirements-frozen.txt` verbatim.** It pins 14 `nvidia-*-cu12` packages,
 `torch==2.8.0+cu126`, `torchvision==0.23.0+cu126`, and `triton==3.4.0`. Install ROCm torch wheels first,
@@ -89,10 +89,10 @@ Verify after transfer: `sha256sum -c SHA256SUMS`.
 
 | what | path |
 |---|---|
-| **THE harness** — 48 pinned ids, all arms, one pass | `scripts/foundations/eval_massing_arms.py` |
-| cheap tracker (has a no-op detector; **not authoritative**) | `scripts/foundations/probe_vecset_checkpoint.py` |
-| training | `scripts/train_vecset.py` (`--resume`, `--surf_weight`, `--surf_t_center`, `--archive_every`) |
-| the model | `models/networks/vecset_denoiser.py` |
+| **THE harness** — 48 pinned ids, all arms, one pass | `methods/evaluation/eval_massing_arms.py` |
+| cheap tracker (has a no-op detector; **not authoritative**) | `methods/latent_set/probe_vecset_checkpoint.py` |
+| training | `methods/latent_set/train_vecset.py` (`--resume`, `--surf_weight`, `--surf_t_center`, `--archive_every`) |
+| the model | `methods/common/models/networks/vecset_denoiser.py` |
 | the gradient path | `DoraCodec(differentiable=True).freeze()` — off by default |
 | corpus loading | `load_surfaces` — ⚠️ **never read the h5 directly**, it is inward-wound |
 | frame conversion | `scene.surface_sampling.to_array_frame`, guarded by `verify_frame` |

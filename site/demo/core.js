@@ -1,5 +1,5 @@
-// Pure geometry for the demo. Mirrors scripts/server/town_generate_service.py and
-// train_height_map_generator.py; scripts/site/test_demo_parity.py checks that it still does.
+// Pure geometry for the demo. Mirrors methods/town_service/town_generate_service.py and
+// train_height_map_generator.py; methods/height_field/test_demo_parity.py checks that it still does.
 export const RES = 64;
 export const SPACING = 2 / (RES - 1);
 export const MARGIN = 1.05;

@@ -1,0 +1,6 @@
+# folders under methods/ this one imports from, besides common
+data_pipeline
+evaluation
+footprint_diffusion
+height_field
+sculptor

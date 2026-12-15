@@ -9,7 +9,7 @@ swaps, then use it to rank, to drive a tournament, and as an RL reward. Every ex
 pre-registered with a verdict rule written before scoring.
 
 ## Data inputs
-Real buildings as placement sequences (`scripts/voxel_placement/build_dataset.py`), the 714 held-out set,
+Real buildings as placement sequences (`methods/voxel_placement/build_dataset.py`), the 714 held-out set,
 `vp_data/` (a sibling directory outside git). Eval: 2,400 held-out buildings, 12 groups, 37,114 prefixes
 with a legal swap.
 
@@ -50,4 +50,4 @@ Pushed but not merged (throwaway): `prototype/building-game`, `prototype/datagen
 `town.html`, `docs/wayfinding/footprint-town-demo/engine-sweep.md`); they were left untouched.
 
 ## Verify
-`bash verify.sh`
+`./methods/run voxel_placement --test`

@@ -112,14 +112,12 @@ python3.9 -m venv sdfusion
 ./sdfusion/bin/pip install -r requirements-frozen.txt --extra-index-url https://download.pytorch.org/whl/cu126
 
 # Put the weights under weights/ (see below), then:
-P="env -u LD_PRELOAD -u LD_LIBRARY_PATH ./sdfusion/bin/python"
-
 # Town editor and generator comparison (/arms). Forward both ports if remote.
-$P -m uvicorn scripts.server.footprint_extract_service:app --port 8766
-$P -m uvicorn scripts.server.town_generate_service:app --port 8767
+./methods/run town_service -m uvicorn footprint_extract_service:app --port 8766
+./methods/run town_service -m uvicorn town_generate_service:app --port 8767
 
 # SDF Sculptor: open /sculpt.html
-$P -m uvicorn scripts.server.inference_service:app --port 8099</code></pre>
+./methods/run sculptor -m uvicorn inference_service:app --port 8099</code></pre>
 <p>The training corpus is not in the repository; the ingest scripts rebuild it from the national sources. The
 <a href="https://github.com/danvisai/SDFusion/blob/main/docs/PROJECT_GUIDE.md">project guide</a> explains every
 component, how data flows between them and where to look for each task.</p>

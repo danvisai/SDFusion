@@ -266,7 +266,7 @@ rest of a *real* building has failed at something much cleaner than "A2 doesn't 
 conditioning, DDIM), conditioned on footprint (spatial `c_concat` + a frozen FootprintEmbedNet
 global embedding), class, height and style — and it **already implements mechanism (2)**.
 
-[`_build_context()`](../../models/stage3a_model.py#L433-L469) does, per training sample:
+[`_build_context()`](https://github.com/danvisai/SDFusion/blob/940c047/models/stage3a_model.py#L433-L469) does, per training sample:
 
 - pick a random axis-aligned box, sized `D/4 … D/2` per axis and **upper-biased** on y
   (`y0 ∈ [H/3, H−dy]`, deliberately targeting towers, roofs and dormers);
@@ -308,7 +308,7 @@ Ordered so each step can kill the next.
 
 **Step 0 — do not voxelize a mesh.** A2 already decodes a signed field on a 64³ grid and reads
 occupancy as `fld <= 0` before any mesh exists
-([`town_generate_service.py`](../../scripts/server/town_generate_service.py#L236-L243)). Branch at the
+([`town_generate_service.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/town_generate_service.py#L236-L243)). Branch at the
 field. Retain the narrow-band values alongside the binary occupancy: libigl's own comparison shows
 serious aliasing when a distance field is clamped to an indicator before contouring, and TRELLIS.2 /
 Faithful Contouring exist precisely because binary occupancy discards sub-voxel surface position.
@@ -332,7 +332,7 @@ names the four failure modes (no-op, collapse, biased sample, global edit) and t
 the validity checks from [voxelizing-generated-massing.md](voxelizing-generated-massing.md): ground
 contact, one connected component, no empty/solid collapse, fringe/spill/uncovered split at fixed
 `s*`, watertight extraction. Score on the full n=714, never a prefix, and restore nonzero SNE views —
-the watcher passes `--sne 0` ([`watch_checkpoints.py`](../../scripts/foundations/watch_checkpoints.py#L55)),
+the watcher passes `--sne 0` ([`watch_checkpoints.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/watch_checkpoints.py#L55)),
 so surface quality is currently unmeasured, not measured-and-fine.
 
 **What not to do.** Do not train a discrete diffusion model from scratch as step one; DVD is ~400M

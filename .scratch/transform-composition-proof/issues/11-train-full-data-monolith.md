@@ -14,21 +14,21 @@ that is strong enough to serve as an honest C2 kill-gate baseline.
 
 ## Answer
 
-**Built (deliberately NOT `models/base_model.py`'s `create_model`/`train.py` production dispatch --
+**Built (deliberately NOT `methods/common/models/base_model.py`'s `create_model`/`train.py` production dispatch --
 that framework is sized for the deployed Stage3a prior, not a research baseline; see
-`models/networks/monolith_unet.py`'s docstring):**
-- `models/networks/monolith_unet.py` -- `MonolithUNet`, a FiLM-timestep-conditioned 3D UNet,
+`methods/detail_composition/monolith_unet.py`'s docstring):**
+- `methods/detail_composition/monolith_unet.py` -- `MonolithUNet`, a FiLM-timestep-conditioned 3D UNet,
   coarse-SDF channel-concat conditioning, noise-prediction output (10 tests).
-- `models/monolith_diffusion.py` -- `GaussianDiffusion`: linear schedule, `q_sample`, `p_losses`,
+- `methods/detail_composition/monolith_diffusion.py` -- `GaussianDiffusion`: linear schedule, `q_sample`, `p_losses`,
   deterministic DDIM `ddim_sample` (13 tests).
-- `datasets/monolith_pair_dataset.py` -- loads ticket 07's pairs on demand (no duplicated SDF
+- `methods/detail_composition/monolith_pair_dataset.py` -- loads ticket 07's pairs on demand (no duplicated SDF
   grids), reusing `render_facades.load_buildingnet_sdf` + `build_monolith_pairs.low_pass_sdf`
   + `eval_harness.frame_n_input` unchanged; 90°-rotation/flip augmentation around the up axis
   (9 tests).
-- `scripts/foundations/train_monolith.py` -- resumable training loop, atomic checkpointing,
+- `methods/detail_composition/train_monolith.py` -- resumable training loop, atomic checkpointing,
   content-hashed checkpoint identity, `history.jsonl`, run manifest (6 tests for the
   checkpoint/resume contract, matching the PRD's own "training smoke test" ask literally).
-- `scripts/foundations/eval_monolith.py` -- held-out quantitative + qualitative evaluation and
+- `methods/detail_composition/eval_monolith.py` -- held-out quantitative + qualitative evaluation and
   the inference-reproducibility check (integration script, not unit tested, per this project's
   established convention for GPU/real-data-dependent code).
 
@@ -93,7 +93,7 @@ tests.
 **Run 3 (`logs_building/monolith_v3/`, x0-prediction, unweighted, checkpoint digest
 `392ac75e5e92`) -- the follow-up that succeeded.** Structural fix rather than another loss-weight
 guess: `GaussianDiffusion(predict_x0=True)` has the network predict `x0` directly instead of
-noise (`models/monolith_diffusion.py`'s updated docstring has the full derivation; 4 new tests,
+noise (`methods/detail_composition/monolith_diffusion.py`'s updated docstring has the full derivation; 4 new tests,
 `PredictX0Test`). Two reasons this was the next thing tried, not a third reweighting guess: (a)
 at low noise the objective becomes closer to direct reconstruction, tying the loss more tightly
 to getting voxel SIGN right rather than to matching a noise vector; (b) `ddim_sample`'s division

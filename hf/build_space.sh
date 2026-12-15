@@ -10,7 +10,7 @@ cd "$repo"
 
 copy() { mkdir -p "$dest/$(dirname "${2:-$1}")"; cp "$1" "$dest/${2:-$1}"; }
 
-git ls-files scripts models scene datasets utils configs | grep -E '\.(py|yaml|yml|html|js|json|png|jpg)$' |
+git ls-files methods | grep -E '(\.(py|yaml|yml|html|js|json|png|jpg)|/DEPENDS)$' | grep -v '/test_' |
     while read -r f; do copy "$f"; done
 find -L external/Dora -type f -name '*.py' -not -path '*/.git/*' | while read -r f; do copy "$f"; done
 (cd hf/space && find . -type f -not -path '*/__pycache__/*') | while read -r f; do copy "hf/space/${f#./}" "${f#./}"; done

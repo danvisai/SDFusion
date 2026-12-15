@@ -22,8 +22,12 @@ from fastapi.staticfiles import StaticFiles
 from huggingface_hub import hf_hub_download, snapshot_download
 
 HERE = Path(__file__).resolve().parent
-ROOT = HERE if (HERE / "scripts").is_dir() else HERE.parents[1]  # the Space, or this repository
-sys.path[:0] = [str(HERE), str(ROOT), str(ROOT / "scripts" / "server")]
+ROOT = HERE if (HERE / "methods").is_dir() else HERE.parents[1]  # the Space, or this repository
+sys.path.insert(0, str(ROOT / "methods"))
+import paths  # noqa: E402  (methods/paths.py: which folders each method imports from)
+
+# The demo runs three methods side by side; each brings its own folder and what it declares in DEPENDS.
+sys.path[:0] = [str(HERE), *paths.paths("town_service", "sculptor", "voxel_placement")]
 
 # The project's weights live in a model repository, under the same paths as here. While it is private the Space needs
 # a read token in its HF_TOKEN secret.
@@ -53,7 +57,7 @@ import inference_service as sculptor  # noqa: E402
 import voxel  # noqa: E402
 from recipe_inference import RecipeInferenceEngine  # noqa: E402
 from refine import Refiner  # noqa: E402
-from scripts.server import town_generate_service as town  # noqa: E402
+import town_generate_service as town  # noqa: E402
 
 # On ZeroGPU this is "cuda" here too: models are placed at start-up and get a real GPU inside @spaces.GPU calls.
 GPU = "cuda" if spaces or torch.cuda.is_available() else "cpu"

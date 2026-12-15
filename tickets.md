@@ -32,7 +32,7 @@ resumability. No further action planned unless a gap is found.
 
 - [x] A smoke run produces a complete, versioned artifact. (per-ticket manifests, see above)
 - [x] Repeating or resuming the run preserves its declared inputs and results. (ticket 11's
-      checkpoint/resume contract, TDD-tested in `scripts/foundations/test_train_monolith.py`)
+      checkpoint/resume contract, TDD-tested in `methods/detail_composition/test_train_monolith.py`)
 
 ## Freeze Leakage-Safe BuildingNet Splits
 
@@ -41,7 +41,7 @@ a report proving coverage, nesting, balance, and disjointness.
 
 **Blocked by:** None - can start immediately.
 
-**Status: done** — `scripts/foundations/make_splits.py`, `data/splits_v1/`. See map.md.
+**Status: done** — `methods/common/make_splits.py`, `data/splits_v1/`. See map.md.
 
 - [x] The sealed test set never appears in a training fraction.
 - [x] The training fractions are nested and reproducible from their recorded seed.
@@ -117,7 +117,7 @@ report pass, partial coincidence, or failure without moving the boundary.
 
 **Blocked by:** Freeze Leakage-Safe BuildingNet Splits; Lock the Shared Geometry Representation.
 
-**Status: done** — `scripts/eval/measure_scale_spectrum.py`. **Result: 6/11, partial_coincidence**
+**Status: done** — `methods/detail_composition/measure_scale_spectrum.py`. **Result: 6/11, partial_coincidence**
 (honest, boundary not moved). See map.md.
 
 - [x] The measurement uses the preregistered scale and category set.
@@ -130,7 +130,7 @@ SDEdit paths, then compare them through the canonical geometry evaluation.
 
 **Blocked by:** Establish Neutral Geometry Evaluation.
 
-**Status: done** — `scripts/eval/transform_vs_noise.py`. **C1 holds** (median footprint IoU 0.30→0.61).
+**Status: done** — `methods/evaluation/transform_vs_noise.py`. **C1 holds** (median footprint IoU 0.30→0.61).
 See map.md.
 
 - [x] Both arms expose and record their exact information and sampling contracts.
@@ -144,7 +144,7 @@ faithfulness-versus-realism curve for review.
 **Blocked by:** Establish Neutral Geometry Evaluation.
 
 **Status: prototype built (2026-07-13), awaiting user review** —
-`scripts/eval/sculpt_strength_sweep.py`. Scaled up to all 27 Stage3a-clean held-out buildings ×
+`methods/sculptor/sculpt_strength_sweep.py`. Scaled up to all 27 Stage3a-clean held-out buildings ×
 3 edits = 81 distinct shapes + 200 real reference buildings so `fid.undersampled` finally reads
 false at every strength, per the user's own request to increase the sample count — but the
 bootstrap point estimate still falls outside its own CI at every strength (effective N is the
@@ -179,7 +179,7 @@ it with the same contract as the monolith.
 
 **Status: done (2026-07-13, extended 2026-07-14)** — resumed after the project owner was
 explicitly asked and chose to resume C2 over the massing/shape-quality thread.
-`scripts/foundations/generate_decomposition_arm.py`. Despite the "fully scoped and code-verified"
+`methods/detail_composition/generate_decomposition_arm.py`. Despite the "fully scoped and code-verified"
 framing above, the actual chain had never been assembled anywhere — this was new orchestration
 code. **277/277 succeeded, 0 failures.** Massing IoU (mean 0.102, median 0.055) matches ticket
 09's own clean-27 numbers. See map.md and the ticket file for the full methodology, the `max_ops`
@@ -210,9 +210,9 @@ including uncertainty and failure localization.
 
 **Blocked by:** Train and Evaluate the Full-Data Monolith; Generate and Evaluate the Full-Data Decomposition.
 
-**Status: done (2026-07-15). Gate = FAIL.** `scripts/foundations/generate_monolith_arm.py`
+**Status: done (2026-07-15). Gate = FAIL.** `methods/detail_composition/generate_monolith_arm.py`
 generated `monolith_v3`'s held-out outputs on the same 277-id population ticket 12 used
-(277/277 succeeded). `scripts/foundations/decide_c2_kill_gate.py` compared both arms through one
+(277/277 succeeded). `methods/sculptor/decide_c2_kill_gate.py` compared both arms through one
 shared render+FID+IoU harness. Decomposition wins footprint massing IoU (0.472 vs 0.390, +0.081)
 but loses detail FID (143.7 vs 116.2, higher/worse) — the PRD's AND rule means winning massing
 doesn't save the gate. Both FID point estimates fall outside their own 95% CI (ticket 10's known
@@ -232,7 +232,7 @@ near-empty outputs are byte-identical, caused by an exactly-zero-occupancy coars
 surprise). Recommended fix: ADR 0004's own footprint-extrusion fallback, at training and
 generation time. Full mechanism, the genuinely-broken-vs-sparse-but-real data split, and why
 broadly filtering sparse buildings was rejected: see the ticket file's own addendum section and
-`scripts/foundations/diagnose_monolith_collapse.py`.
+`methods/detail_composition/diagnose_monolith_collapse.py`.
 
 - [x] Detail fidelity and comparable massing fidelity are evaluated under the preregistered contract.
 - [x] A failed gate stops scaling work and identifies the next diagnostic question. — see map.md's

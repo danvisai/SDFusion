@@ -13,10 +13,10 @@ Real LoD2 buildings as 64^3 SDFs; ShapeNet and BuildingNet for pretraining/trans
 Shared corpus in `../00-shared-data`.
 
 ## Algorithm
-1. VQ-VAE encodes SDF to latent (`models/vqvae_model.py`, `launchers/train_vqvae_bnet_v2.sh`,
+1. VQ-VAE encodes SDF to latent (`methods/common/models/vqvae_model.py`, `methods/footprint_diffusion/launchers/train_vqvae_bnet_v2.sh`,
    `Saved_Checkpoint/vqvae_v2_20260523`).
 2. Latent diffusion U-Net trained with the footprint volume as conditioning
-   (`models/sdfusion_model_img2shape.py`, `launchers/train_sdfusion_img2shape_smoke.sh`,
+   (`methods/footprint_diffusion/sdfusion_model_img2shape.py`, `methods/footprint_diffusion/launchers/train_sdfusion_img2shape_smoke.sh`,
    `train_stage3a*.sh`).
 3. Sample, decode, mesh.
 
@@ -36,5 +36,5 @@ Training logs from this phase live under `Logs_GT/` and `legacy/` and are histor
 `REPRODUCING.md`, `README_UPSTREAM.md`. Poster NOTES.md "Where every number comes from".
 
 ## Verify
-`bash verify.sh` runs the codec tests only. Full retraining is a multi-day GPU job; see
+`./methods/run footprint_diffusion --test` runs the unit tests. Full retraining is a multi-day GPU job; see
 `REPRODUCING.md`.

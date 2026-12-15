@@ -1,0 +1,24 @@
+# Common code: third-party packages this folder imports, pinned to the project environment (Python 3.9)
+PyMCubes==0.1.6
+diffusers==0.36.0
+einops==0.8.1
+h5py==3.14.0
+hy3dgen==2.0.2
+imageio==2.37.0
+kornia==0.8.1
+matplotlib==3.9.4
+numpy==2.0.2
+omegaconf==2.3.0
+pandas==2.3.3
+pillow==11.3.0
+pytorch3d==0.7.8
+scikit-image==0.24.0
+scipy==1.13.1
+shapely==2.0.6
+termcolor==3.1.0
+torch==2.8.0
+torchvision==0.23.0
+tqdm==4.67.1
+transformers==4.57.6
+trimesh==4.12.2
+# not installable from PyPI, optional or vendored under external/: craftsman, external, igl, xformers

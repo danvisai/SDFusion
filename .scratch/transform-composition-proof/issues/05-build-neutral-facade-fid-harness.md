@@ -15,10 +15,10 @@ either claim.
 
 ## Answer
 
-**Built:** `scripts/eval/fid.py` (Fréchet distance + pinned `InceptionExtractor` + group-aware
-bootstrap CI), `scripts/eval/render_facades.py` (deterministic orbit cameras + neutral normal-shader
-render via the existing SDF sphere-tracer + `resample_sdf_grid`), `scripts/eval/sanity_real_vs_real.py`
-(the real-vs-real sanity CLI), `scripts/eval/test_fid.py` (22 contract tests, pure numpy/scipy, no
+**Built:** `methods/evaluation/fid.py` (Fréchet distance + pinned `InceptionExtractor` + group-aware
+bootstrap CI), `methods/evaluation/render_facades.py` (deterministic orbit cameras + neutral normal-shader
+render via the existing SDF sphere-tracer + `resample_sdf_grid`), `methods/evaluation/sanity_real_vs_real.py`
+(the real-vs-real sanity CLI), `methods/evaluation/test_fid.py` (22 contract tests, pure numpy/scipy, no
 GPU). Rendering is arm-agnostic by construction — `render_sdf_neutral` takes any cube-frame SDF grid,
 so the same function will render the monolith (ticket 07) and decomposition (ticket 08+) arms once
 those tickets produce data; no source-type branching exists to violate representation parity.

@@ -86,10 +86,10 @@ MAX_JOBS=28 FORCE_CUDA=1 pip install --no-deps --no-build-isolation ./pytorch3d
 | **ROCm GPU** | **159.9 ms** (28×) |
 
 **This repaired a path that was dead, it did not risk a working one.** Before the rebuild,
-`utils/util_3d.render_sdf` — imported by `models/stage3a_model.py`, `models/vqvae_model.py` and the
+`utils/util_3d.render_sdf` — imported by `methods/common/models/stage3a_model.py`, `methods/common/models/vqvae_model.py` and the
 `sdfusion_*_model.py` family — raised `RuntimeError: Not compiled with GPU support` on this machine.
 After, it returns a `(1, 4, 128, 128)` render. Nothing on the *current* vecset path was affected:
-`scripts/train_vecset.py` and `eval_massing_arms.py` never import pytorch3d at all.
+`methods/latent_set/train_vecset.py` and `eval_massing_arms.py` never import pytorch3d at all.
 
 ---
 
@@ -100,7 +100,7 @@ After, it returns a `(1, 4, 128, 128)` render. Nothing on the *current* vecset p
   per-cube weights. Only *Kaolin's packaging* is NVIDIA-only, never FlexiCubes itself. Relevant
   because `docs/research/crisp-massing-literature.md` lists FlexiCubes as a forward option and
   attributes it to Kaolin.
-- **torch_cluster.fps** — already stubbed with a pure-torch FPS in `scripts/foundations/dora_frozen_gate.py`.
+- **torch_cluster.fps** — already stubbed with a pure-torch FPS in `methods/latent_set/dora_frozen_gate.py`.
 - **flash-attn / xformers** — unnecessary. ROCm AOTriton covers it via
   `TORCH_ROCM_AOTRITON_ENABLE_EXPERIMENTAL=1` (30× measured on the vecset attention shape).
 

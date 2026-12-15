@@ -14,9 +14,9 @@ counts, class balance, and reproducible command so every later arm consumes the 
 
 ## Answer
 
-Implemented `scripts/foundations/make_splits.py` (pure `make_splits(items, seed, test_frac)` seam +
+Implemented `methods/common/make_splits.py` (pure `make_splits(items, seed, test_frac)` seam +
 BuildingNet enumeration matching the element-library universe: `component_labels/*_label.json`,
-top-level class = leading uppercase run). TDD against `scripts/foundations/test_make_splits.py`
+top-level class = leading uppercase run). TDD against `methods/common/test_make_splits.py`
 (10 contract tests, all green): deterministic reproduction, seed-sensitivity, no duplicates, nesting
 (`train_25 ⊂ train_50 ⊂ train_100`), sealed-test disjointness, full coverage, ~15% class-stratified
 holdout, per-fraction class presence, and fraction sizes.

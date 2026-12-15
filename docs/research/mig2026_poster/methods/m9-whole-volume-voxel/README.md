@@ -15,7 +15,7 @@ absolute-occupancy plumbing (#125).
 ## Algorithm
 Hard validity contract (#117), preregistered success and kill gates (#118, settled 2026-09-18 with the
 ticket owner), absolute-occupancy plumbing (#125), region-free A2 retrain (#188, see m8). The editor
-prototype is `scripts/foundations/prototype_voxel_editor.py`.
+prototype is `methods/voxel_editor/prototype_voxel_editor.py`.
 
 ## Outputs and results
 Planning and prototype only. #114 to #116 settled; #117 and #118 settled; #119 void-passage
@@ -35,4 +35,4 @@ voxel-diffusion-fill-mechanisms,voxel-editor-feasibility-prototype}`. Remote-onl
 `research/authentic-a2-voxel-supervision`, `fm/sdfusion-validity-contract-117`.
 
 ## Verify
-`bash verify.sh`
+`./methods/run voxel_editor --test`

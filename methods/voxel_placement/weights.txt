@@ -1,0 +1,6 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py voxel_placement)
+danvisimhadri/sdfusion-massing-weights  voxel-placement/runs/A/model.pt  3.9
+danvisimhadri/sdfusion-massing-weights  voxel-placement/policy/model.pt  3.9
+danvisimhadri/sdfusion-massing-weights  voxel-placement/rl/A/model.pt  3.9
+danvisimhadri/sdfusion-massing-weights  voxel-placement/tournament_rl/TA/model.pt  3.9
+danvisimhadri/sdfusion-massing-weights  voxel-placement/novelty/novelty.pt  2.9

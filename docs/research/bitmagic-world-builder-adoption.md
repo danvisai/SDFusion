@@ -93,19 +93,19 @@ context and downstream-ready state.
   render, texture bake, glTF export, and sculptor round trips. The current supervisor-facing client
   hides some of those editor/export sections rather than exposing the whole inventory.
   [`feature inventory`](../wayfinding/clean-supervisor-demo/feature-inventory.md),
-  [`integrated town client`](../../scripts/server/web/index.html)
+  [`integrated town client`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/index.html)
 - The sculptor already has add/subtract primitives, gizmos, undo, “Make it architecture,” re-roll,
   detail preview, GLB bake, style images, prompted appearance, and sketch relief.
-  [`sculptor`](../../scripts/server/web/sculpt.html)
+  [`sculptor`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/sculpt.html)
 - The newer A2 town client already imports/draws footprint sets, shows the envelope immediately,
   streams buildings as NDJSON, estimates progress, permits cancellation, keeps completed results,
   rejects stale in-flight results after an edit, and exposes `vs input`.
-  [`A2 town client`](../../scripts/server/web/town.html)
+  [`A2 town client`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/town.html)
 
 The A2 client is intentionally coded as a **dark, plain shaded massing view with no textures**; it uses
 a flat-shaded material and lacks the enabled shadow/tone-mapping setup already present in the integrated
-client. [`A2 renderer`](../../scripts/server/web/town.html),
-[`integrated renderer`](../../scripts/server/web/index.html)
+client. [`A2 renderer`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/town.html),
+[`integrated renderer`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/index.html)
 
 That neutral view is valuable evidence. The project record says dense-grid massing is lumpy/wavy, and
 a prior demo comparison found that distant town views can hide defects exposed in close-ups.
@@ -129,8 +129,8 @@ Effort ranges are rough repository-specific engineering inferences.
   generated samples.
 
 This is the fastest credible visual improvement because most renderer ingredients already exist in
-[`index.html`](../../scripts/server/web/index.html) and can be reused in
-[`town.html`](../../scripts/server/web/town.html).
+[`index.html`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/index.html) and can be reused in
+[`town.html`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/town.html).
 
 ### P0 — stable target identity and history (2–4 days)
 
@@ -166,7 +166,7 @@ Extend the existing stream rather than replacing it:
 
 Multiple candidates multiply denoising cost, so make them selective. The client already supplies
 streaming/cancellation/stale-result primitives, and the audit already recommends transparent quality
-reranking. [`town client`](../../scripts/server/web/town.html),
+reranking. [`town client`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/web/town.html),
 [`output audit`](../SDFUSION_OUTPUT_IMPROVEMENT_AUDIT_2026-07-13.md)
 
 ### P1 — urban coherence and semantic export (2–4 weeks)
@@ -179,7 +179,7 @@ failure state. Mark unknown semantics unknown rather than inventing them.
 The site graph should capture frontage, roads, adjacency, and selection relations so later decisions
 can coordinate access, roof/height rhythm, setbacks, and courtyards. The repository already extracts
 OSM roads and exports town geometry; the new work is a stable manifest, inference/constraint logic,
-and round-trip validation. [`OSM extractor`](../../scene/extract_osm.py),
+and round-trip validation. [`OSM extractor`](https://github.com/danvisai/SDFusion/blob/940c047/scene/extract_osm.py),
 [`README export`](../../README.md), [`footprint-set domain model`](../../CONTEXT.md)
 
 ### P2 — shareable snapshots; P3 — scale/runtime experiments

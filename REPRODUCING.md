@@ -107,16 +107,16 @@ verification against the identity/split artifacts. That work is not supplied by 
 On a machine that already has the original corpus, the verification command remains useful:
 
 ```bash
-env -u LD_PRELOAD ./sdfusion/bin/python scripts/foundations/ingest_surfaces.py --verify --source plateau
+./methods/run data_pipeline ingest_surfaces.py --verify --source plateau
 ```
 
 ### 4c. Regenerate the latent caches (17.4 GB, ~2 h each)
 
 ```bash
 # real-surface latents
-env -u LD_PRELOAD ./sdfusion/bin/python scripts/foundations/precompute_vecset_latents.py
+./methods/run latent_set precompute_vecset_latents.py
 # blockout partner encodings (token alignment is a separate pass)
-env -u LD_PRELOAD ./sdfusion/bin/python scripts/foundations/precompute_vecset_latents.py --blockout \
+./methods/run latent_set precompute_vecset_latents.py --blockout \
     --out data/real_massing_v1/vecset_blockout_latents.h5
 ```
 
@@ -137,7 +137,7 @@ the pinned id set. Compare against the recorded baseline; regenerated fields and
 must not be promised bit-identical:
 
 ```bash
-env -u LD_PRELOAD ./sdfusion/bin/python scripts/foundations/eval_massing_arms.py \
+./methods/run evaluation eval_massing_arms.py \
     --n 48 --ids_from execution/artifacts/massing_arms_eval_baseline.json --tag rebuild
 ```
 
@@ -180,7 +180,7 @@ transposed latents and learned a compensating axis swap.
 
 ⚠️ **Optimizer state is stripped**, so the published checkpoints are inference/fine-tune ready but
 **not resume-ready**. To resume a run, use the originals under `logs_building/`.
-`scripts/foundations/stage_weights_for_transfer.py` regenerates the published set.
+`methods/latent_set/stage_weights_for_transfer.py` regenerates the published set.
 
 The corpus derives from **3DBAG** (NL), **NRW open data** (DE) and **PLATEAU** (JP).
 Their source-specific licensing/provenance must be recorded by #152; do not assume one shared
@@ -204,7 +204,7 @@ findings are historical; do not resume it based on an old handover. Current work
 height-map/program generation (#1), BuildingWorld (#156), and the separate demo maps (#97/#106).
 
 The historical pinned-714 set remains a regression control. #153's separate proof split is now
-implemented in `scripts/foundations/stratified_split.py` (train 26,064 / val 2,592 / test 7,120).
+implemented in `methods/data_pipeline/stratified_split.py` (train 26,064 / val 2,592 / test 7,120).
 Its `--out` writes a summary, not a per-row split manifest. Consumers must call `make_split` on
 the identified corpus and record the corpus identity, seed, parameters and resulting membership.
 Existing checkpoints used different training membership: audit overlap before claiming held-out

@@ -1,0 +1,5 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py dense_volume)
+danvisimhadri/SDFUSION  massing-vecset/stage3a_lod2_deployed.pth  7686.2
+danvisimhadri/SDFUSION  massing-vecset/vqvae_release_res64.pth  105.4
+danvisimhadri/SDFUSION  massing-vecset/vqvae_clean_ft.pth  105.4
+danvisimhadri/SDFUSION  demo-serving/outputs/refiner_v1/refiner_unet_v1.pth  22.4

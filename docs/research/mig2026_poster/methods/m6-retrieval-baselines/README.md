@@ -14,10 +14,10 @@ Held-out 714 (411 carve-needing) for scoring; the 34,909-building bank for retri
 roof. See `../00-shared-data`.
 
 ## Algorithm
-`scripts/foundations/eval_massing_arms.py` builds the bank, retrieves, and scores every arm with
+`methods/common/eval_massing_arms.py` builds the bank, retrieves, and scores every arm with
 the same metrics: `missing` (ground truth cut away), `extra` (surplus left uncarved), degeneration
-(missing >= 0.15), `vs_input`, and 3D IoU. `scripts/build_retrieval_index.py` and
-`train_retrieval.py` build the index for the older demo.
+(missing >= 0.15), `vs_input`, and 3D IoU. `methods/footprint_diffusion/build_retrieval_index.py` and
+`methods/footprint_diffusion/train_retrieval.py` build the index for the older demo.
 
 ## Outputs and results (n = 411 carve-needing)
 | arm | missing | extra | degen. | 3D IoU |
@@ -34,8 +34,8 @@ input. Retrieval is a strong baseline on `extra`, which is why beating it is the
 1-NN fails on 15.8% of buildings (eats them): it supplies a different building's roof.
 
 ## Code and evidence
-`scripts/foundations/eval_massing_arms.py`, `docs/wayfinding/solid-first-subtractive-modeling/126-massing-scoring.md`, `127-height-map-generator.md`.
-Reproduction this session: see `../VERIFICATION.md` section "End-to-end reproduction".
+`methods/common/eval_massing_arms.py`, `docs/wayfinding/solid-first-subtractive-modeling/126-massing-scoring.md`, `127-height-map-generator.md`.
+Run the tests with `./methods/run footprint_diffusion --test`.
 
 ## Verify
-`bash verify.sh`
+`./methods/run footprint_diffusion --test`

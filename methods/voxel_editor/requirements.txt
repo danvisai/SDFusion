@@ -1,0 +1,5 @@
+# Whole-volume voxel editor (prototype): third-party packages this folder imports, pinned to the project environment (Python 3.9)
+h5py==3.14.0
+numpy==2.0.2
+scipy==1.13.1
+torch==2.8.0

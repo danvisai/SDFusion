@@ -40,10 +40,10 @@ genuinely new orchestration code, not a rerun of existing code on a new populati
    hidden, so ticket 13 can decide how to treat the asymmetry rather than have it silently baked
    into a pooled number.
 
-**Built:** `scripts/foundations/generate_decomposition_arm.py` (TDD, 11 contract tests for the
+**Built:** `methods/detail_composition/generate_decomposition_arm.py` (TDD, 11 contract tests for the
 pure seams — `pools_for_type`, `op_half_extent`, `y_extent_from_occupancy`, `retrieval_params`;
 the massing/detail/compose pipeline itself is GPU/checkpoint-dependent and verified by the real
-run below) + `scripts/foundations/verify_decomposition_harness_compat.py` (the ticket's own
+run below) + `methods/detail_composition/verify_decomposition_harness_compat.py` (the ticket's own
 "exact compatibility with the neutral evaluation harness" bullet).
 
 **Pipeline per building:** (1) Stage3a SDEdit massing from a footprint-extrude blockout,
@@ -134,7 +134,7 @@ candidate levers before landing on the real one:
   architecture — recognizable staircases, railed balcony decks, colonnades/porticos — not the
   skeletal/broken fragments the filter exists to exclude.
 
-**Fix:** `scripts/server/element_fit.py` now uses `MIN_SOLIDITY_BY_TYPE`, a per-type threshold
+**Fix:** `methods/sculptor/element_fit.py` now uses `MIN_SOLIDITY_BY_TYPE`, a per-type threshold
 table, instead of one global scalar — solid types (tower/dome/chimney) keep the original 0.12
 bar since they already cleared it fine; thin types get their own, evidence-backed lower bar.
 `build_element_library.py` imports the same table (single source of truth) for its manifest

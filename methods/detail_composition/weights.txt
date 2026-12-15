@@ -1,0 +1,4 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py detail_composition)
+danvisimhadri/SDFUSION  massing-vecset/monolith_v1.pth  49.2
+danvisimhadri/SDFUSION  massing-vecset/monolith_v2.pth  49.2
+danvisimhadri/SDFUSION  massing-vecset/monolith_v3.pth  49.2

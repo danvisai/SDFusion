@@ -1,0 +1,8 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py sculptor)
+danvisimhadri/sdfusion-massing-weights  outputs/part_layout_planner_v2/planner.pth  17.8
+danvisimhadri/sdfusion-massing-weights  outputs/recipe_param_diffusion_b6/denoiser.pth  2.8
+danvisimhadri/sdfusion-massing-weights  outputs/recipe_param_diffusion_b6/scalers.npz  0.0
+danvisimhadri/SDFUSION  demo-serving/outputs/part_set_refiner/coherent_refiner.pth  26.3
+danvisimhadri/SDFUSION  demo-serving/outputs/part_composer/part_composer.pth  1.3
+danvisimhadri/SDFUSION  demo-serving/logs_building/continue-stage3a-xcultural-warmstart-ft-final/ckpt/stage3a_steps-latest.pth  3899.0
+danvisimhadri/SDFUSION  demo-serving/logs_building/continue-stage3a-xcultural-warmstart-ft/ckpt/stage3a_steps-1000.pth  3899.0

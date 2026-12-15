@@ -13,9 +13,9 @@ Blockouts built from real footprints (`real.h5`), the m1 diffusion checkpoint, h
 
 ## Algorithm
 Noise strength `s` selects how far the input moves: low `s` keeps the blockout, high `s` regenerates.
-`scripts/eval/sculpt_strength_sweep.py` sweeps `s`; `scripts/eval/transform_vs_noise.py` compares
-transform against generating from noise; `scripts/server/refine.py` serves it;
-`scripts/eval/two_afc_study.py` runs the human two-alternative study.
+`methods/sculptor/sculpt_strength_sweep.py` sweeps `s`; `methods/common/transform_vs_noise.py` compares
+transform against generating from noise; `methods/sculptor/refine.py` serves it;
+`methods/sculptor/two_afc_study.py` runs the human two-alternative study.
 
 ## Outputs and results
 - Median footprint IoU roughly doubled, **0.30 to 0.61**.
@@ -37,9 +37,9 @@ One operator serves generation and editing; massing improves a lot over noise.
 
 ## Code and evidence
 `scripts/eval/{transform_vs_noise,sculpt_strength_sweep,two_afc_study,analyze_two_afc}.py`,
-`scripts/server/{refine,test_sdedit_refine,test_endpoint_sdedit}.py`, `scripts/sdedit_bag3d_test.py`,
+`scripts/server/{refine,test_sdedit_refine,test_endpoint_sdedit}.py`, `methods/footprint_diffusion/sdedit_bag3d_test.py`,
 `docs/adr/0003-two-claim-thesis.md`, `.scratch/transform-composition-proof/` (tickets 09, 12),
 `docs/wayfinding/{latent-token-order,diffusion-latent-accuracy}/`.
 
 ## Verify
-`bash verify.sh`
+`./methods/run footprint_diffusion --test`

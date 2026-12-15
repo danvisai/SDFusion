@@ -12,7 +12,7 @@ The repo shows **hardware selection and pipelining**, not kernel-level tuning.
 
 - No `torch.autocast`, `GradScaler` or `torch.compile` appears in `scripts/` or `models/`.
 - Mixed precision appears only in Dora's own `16-mixed` fine-tune recipe (`docs/wayfinding/vecset-convergence/decoder-finetune-sizing.md`).
-- fp16 is otherwise used for storage (caches, SDFs) and for the appearance pipeline (`scripts/appearance/gbuffer_neural_render.py`).
+- fp16 is otherwise used for storage (caches, SDFs) and for the appearance pipeline (`methods/common/gbuffer_neural_render.py`).
 - Models that were trained are small (3 to 49 M params), so they were already fast enough on one A100.
 
 ## 2. Where the A100 did the work
@@ -27,14 +27,14 @@ The repo shows **hardware selection and pipelining**, not kernel-level tuning.
 | all 1,526,778 BuildingWorld rows, real pass only | about 88 GPU-hours, about 412 GB | `188-a2-retrain.md` |
 
 Consequence: the full-corpus encode was too expensive, so #188 uses a designed, reproducible
-capped-proportional cohort (`scripts/foundations/vecset_cohort.py`) and not the whole corpus.
+capped-proportional cohort (`methods/data_pipeline/vecset_cohort.py`) and not the whole corpus.
 
 ### 2.2 Training
 
 | run | size | cost | source |
 |---|---|---|---|
 | vecset denoiser | 49 M params | about 305 ms/step, 60k steps about 5 h; 240k-step runs about 10 to 11 GPU-h each | `latent-token-order/map-87.md`, `transfer/huggingface/AGENT-HANDOFF.md` |
-| height-map generators | 3.4 to 3.58 M params | about 16 to 35 min per arm | `scripts/foundations/train_height_map_generator.py`, `solid-first-subtractive-modeling/127`, `132`, `138` |
+| height-map generators | 3.4 to 3.58 M params | about 16 to 35 min per arm | `methods/height_field/train_height_map_generator.py`, `solid-first-subtractive-modeling/127`, `132`, `138` |
 | monolith diffusion UNet | 4.1 M params | 15k steps, about 2.6 h | `.scratch/transform-composition-proof/issues/11-train-full-data-monolith.md` |
 | Dora decoder-only fine-tune (sizing) | 120.5 M trainable | 332 ms/step, 19.7 GB, 32.9 h for 10 epochs | `vecset-convergence/decoder-finetune-sizing.md` |
 | Dora full-VAE fine-tune (sizing) | 191.6 M trainable | 381 ms/step, 21.2 GB, 37.7 h for 10 epochs | same |
@@ -43,7 +43,7 @@ Batch size and VRAM headroom were never the constraint on the 80 GB card.
 
 ### 2.3 Inference and serving
 
-Warm timings on one A100 (`scripts/server/town_generate_service.py`):
+Warm timings on one A100 (`methods/town_service/town_generate_service.py`):
 
 | arm | seconds |
 |---|---|
@@ -53,7 +53,7 @@ Warm timings on one A100 (`scripts/server/town_generate_service.py`):
 | envelope | about 0.2 |
 
 Neural appearance renders take 10 to 15 s using fp16 and `enable_model_cpu_offload()`
-(`scripts/server/neural_appearance.py`). This is the one place VRAM was traded for speed.
+(`methods/sculptor/neural_appearance.py`). This is the one place VRAM was traded for speed.
 
 ## 3. Bottlenecks actually hit
 
@@ -63,8 +63,8 @@ The blockout pass spends 141 ms reading a 64^3 volume from the 1.55 TB `real.h5`
 extrusion plus marching cubes, against 222 ms of encode. That is **192 ms per row with the A100 idle**,
 about 3.2 GPU-hours over a 60,000-row cohort.
 
-Fix: `prefetch()` in `scripts/foundations/precompute_vecset_latents.py`, a producer thread that runs one
-step ahead of the GPU consumer (tests in `scripts/foundations/test_precompute_vecset_latents.py`).
+Fix: `prefetch()` in `methods/latent_set/precompute_vecset_latents.py`, a producer thread that runs one
+step ahead of the GPU consumer (tests in `methods/latent_set/test_precompute_vecset_latents.py`).
 
 Design constraints worth knowing:
 
@@ -80,7 +80,7 @@ Fully deterministic evaluation (`deterministic=True` plus TF32 off) cost **13x**
 40 minutes for one arm. The run instead sets `cudnn.benchmark = False`, seeds everything, and reports the
 residue (about 0.001 between processes, in median 3D IoU) as a `noise_floor` in the artifact. The effect
 being measured was 0.18, so exactness at that price was the wrong trade
-(`scripts/foundations/eval_massing_arms.py`, around lines 612 to 620).
+(`methods/evaluation/eval_massing_arms.py`, around lines 612 to 620).
 
 ### 3.3 Storage and I/O
 
@@ -92,7 +92,7 @@ being measured was 0.18, so exactness at that price was the wrong trade
 ### 3.4 Memory hygiene
 
 `torch.cuda.empty_cache()` and `reset_peak_memory_stats()` are used between arms in
-`scripts/foundations/eval_massing_arms.py` and `probe_surface_loss.py` so sequential evaluations do not
+`methods/evaluation/eval_massing_arms.py` and `probe_surface_loss.py` so sequential evaluations do not
 inherit each other's fragmentation.
 
 ## 4. What slower hardware cost (measured)

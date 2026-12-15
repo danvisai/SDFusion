@@ -6,7 +6,7 @@ Blocked by: 03
 
 ## Question
 
-Extend `scripts/foundations/build_element_library.py` with explicit include/exclude id inputs and
+Extend `methods/detail_composition/build_element_library.py` with explicit include/exclude id inputs and
 configurable output locations, then prove from emitted metadata that excluded test buildings never
 contribute elements and that repeated builds are deterministic enough for fraction comparisons.
 
@@ -14,13 +14,13 @@ contribute elements and that repeated builds are deterministic enough for fracti
 
 ## Answer
 
-Extended `scripts/foundations/build_element_library.py`: `--include-ids` / `--exclude-ids` (exclude
+Extended `methods/detail_composition/build_element_library.py`: `--include-ids` / `--exclude-ids` (exclude
 ALWAYS wins over include, via the pure `select_building_ids` seam), `--out` / `--qa-out` / `--no-qa`.
 Every build emits `manifest.json` with `contributing_buildings` provenance plus a
 `leakage_excluded_contributors` audit that is **asserted empty** at build end. Default behavior (the
 live `data/element_library_v1` build) is unchanged.
 
-TDD: `scripts/foundations/test_build_element_library.py`, 7/7 green — include restricts, exclude
+TDD: `methods/detail_composition/test_build_element_library.py`, 7/7 green — include restricts, exclude
 removes, **exclude wins over include**, unknown ids ignored, sorted/order-independent, `load_id_list`.
 
 Integration proof (small real `--no-qa` builds, from emitted metadata):

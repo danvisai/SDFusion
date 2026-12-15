@@ -1,22 +1,32 @@
 # Research methods, one directory each
 
 This directory is the map of every approach the Generative Towns project has tried, sorted so each
-method can be read, verified and written up on its own. It exists to feed the full paper and the
+method can be read and written up on its own. It exists to feed the full paper and the
 project documentation: each method folder states the **approach, data inputs, algorithm, outputs,
-and what went right (and wrong)**, and carries a `verify.sh` that re-runs its tests.
+and what went right (and wrong)**. The code and tests are in the matching folder under `methods/`.
 
 The 2-page poster (`../mig2026_poster.tex`) is the short form. It reports only Method 5's results
 and mentions the others as history (its Phases A, B and C). Everything else here is the evidence
 behind that history.
 
-## Why the source code was not moved
+## Where the code is
 
-The code is shared: `scene/sdf_edit.py`, `scripts/foundations/eval_massing_arms.py` and the data
-loaders are imported by several methods, and 400+ tests pin those import paths. Moving files into
-per-method folders would break the working system. So each method folder is a **container of
-documentation, a manifest of code and evidence, and a verification script**, and the code stays
-where it runs. The data is shared too (see `00-shared-data/`), as you asked: one copy, referenced
-from every method.
+Each method now has its own folder under `methods/` (code, `README.md`, `requirements.txt`, `weights.txt`, `DEPENDS`),
+shared code is in `methods/common/`, and `./methods/run <method> --test` runs that method's tests. This directory
+keeps the write-ups: what each method is, what it found, and what went wrong.
+
+| Write-up | Code folder |
+|---|---|
+| m1, m2, m6 | `methods/footprint_diffusion/` (m2 also uses `methods/sculptor/`) |
+| m3 | `methods/dense_volume/` |
+| m4 | `methods/latent_set/` |
+| m5 | `methods/height_field/` |
+| m7 | `methods/detail_composition/` |
+| m8 | `methods/data_pipeline/` |
+| m9 | `methods/voxel_editor/` |
+| m10 | `methods/voxel_placement/` |
+| m11 | `methods/town_service/` |
+| 00-shared-data | `data/README.md` |
 
 ## The methods
 
@@ -35,17 +45,13 @@ from every method.
 | [m11](m11-town-pipeline/) | OSM tile to town, service, appearance | The end-to-end demo | Works; serves the arms of m3/m4/m5 |
 | [00-shared-data](00-shared-data/) | Corpus, splits, held-out set, weights | Input to all of the above | |
 
-Each folder holds `README.md` (the write-up), `verify.sh` (re-runs that method's tests) and
-nothing else. Evidence stays at its source path, which each README links.
+Each folder holds its `README.md` write-up and nothing else. Evidence stays at its source path, which each README links.
 
-## Verify everything
+## Verify
 
 ```bash
-bash docs/research/mig2026_poster/methods/run_all.sh        # all methods, summary table
-bash docs/research/mig2026_poster/methods/m5-height-map-program/verify.sh   # one method
+./methods/run <method> --test      # one method's tests, see the table above for the folder
 ```
-
-Latest recorded run: [VERIFICATION.md](VERIFICATION.md).
 
 ## Git map: which branch and PR holds which method
 

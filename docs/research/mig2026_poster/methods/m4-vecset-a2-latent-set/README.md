@@ -12,8 +12,8 @@ Cached real and blockout latents (34,909 train pairs), held-out n = 16 to 714, f
 `weights/massing-vecset/*.pth`.
 
 ## Algorithm
-`scripts/train_vecset.py` (49.4M params), `models/shape_codec.py` and `models/networks/vecset_*.py`
-(codec adapters), `models/token_alignment.py` (aligned-pair objective), `scripts/foundations/
+`methods/latent_set/train_vecset.py` (49.4M params), `methods/common/models/shape_codec.py` and `models/networks/vecset_*.py`
+(codec adapters), `methods/latent_set/token_alignment.py` (aligned-pair objective), `scripts/foundations/
 {precompute_vecset_latents,vecset_cohort,run_aligned_retrain,eval_massing_arms}.py`.
 
 ## Outputs and results
@@ -40,4 +40,4 @@ model (see m5). **Do not restart these runs from an old handover's "next" paragr
 `weights/massing-vecset/`. The deployed A2 is still served by the town service (m11).
 
 ## Verify
-`bash verify.sh`
+`./methods/run latent_set --test`

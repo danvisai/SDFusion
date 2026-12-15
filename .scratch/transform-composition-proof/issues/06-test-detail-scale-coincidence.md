@@ -14,7 +14,7 @@ the result honestly as pass, partial coincidence, or failure without moving the 
 
 ## Answer
 
-**Built:** `scripts/eval/measure_scale_spectrum.py` (TDD, 12 contract tests in
+**Built:** `methods/detail_composition/measure_scale_spectrum.py` (TDD, 12 contract tests in
 `test_measure_scale_spectrum.py`, including a synthetic-geometry integration test — a big cube
 labeled wall + a small disjoint cube labeled window, written to a real OBJ/component-label/
 faceindex fixture and parsed through the actual extraction pipeline, not mocked).

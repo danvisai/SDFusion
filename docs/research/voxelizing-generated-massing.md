@@ -50,11 +50,11 @@ The live town path is already volumetric before it is a mesh:
 4. It queries Dora back onto a `64³` signed field, `fld`.
 5. It extracts a mesh from `fld`; evaluation occupancy is directly `fld <= 0`.
 
-See [`town_generate_service.py`](../../scripts/server/town_generate_service.py#L196-L244). The codec
+See [`town_generate_service.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/server/town_generate_service.py#L196-L244). The codec
 contract also exposes arbitrary point queries and defines `decode_grid` as those queries materialized
 on a grid; the mesh and SDF are explicitly two projections of the same building
-([`shape_codec.py`](../../models/shape_codec.py#L1-L25),
-[`shape_codec.py`](../../models/shape_codec.py#L79-L111)).
+([`shape_codec.py`](https://github.com/danvisai/SDFusion/blob/940c047/models/shape_codec.py#L1-L25),
+[`shape_codec.py`](https://github.com/danvisai/SDFusion/blob/940c047/models/shape_codec.py#L79-L111)).
 
 This changes the proposed first step:
 
@@ -250,8 +250,8 @@ cache still has to be generated.
    distribution.
 4. Stratify or reweight by required edit magnitude. PLATEAU was ingested at LoD1: all 210 held-out JP
    envelopes equal their target at 1.0 IoU, and the source contributes 26.1% of training pair steps
-   with a zero target ([dataset code](../../scripts/train_vecset.py#L69-L89),
-   [run design](../../scripts/foundations/run_aligned_retrain.py#L48-L52)). Without sampling control,
+   with a zero target ([dataset code](https://github.com/danvisai/SDFusion/blob/940c047/scripts/train_vecset.py#L69-L89),
+   [run design](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/run_aligned_retrain.py#L48-L52)). Without sampling control,
    the optimal lesson is often “do nothing.” Keep identity examples as a preservation test, but do not
    let them dominate the corrective loss.
 
@@ -281,7 +281,7 @@ creates a measurable middle—not just a better median produced by returning its
 Also restore the validated surface-quality instrument for the fixed montage subset. The current
 checkpoint watcher explicitly invokes the harness with `--sne 0`, which is why its artifacts report
 `sharp_normal_error.values = {}` and `views = 0`
-([watcher](../../scripts/foundations/watch_checkpoints.py#L50-L56)). That is an intentional speed
+([watcher](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/watch_checkpoints.py#L50-L56)). That is an intentional speed
 choice, not evidence that the metric ran. A final editor gate should run nonzero SNE views alongside
 the volumetric scores; otherwise it can improve occupancy while surface quality remains unmeasured.
 

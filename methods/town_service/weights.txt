@@ -1,0 +1,5 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py town_service)
+danvisimhadri/sdfusion-massing-weights  weights/massing-heightmap/heightmap_ce.pt  13.5
+danvisimhadri/sdfusion-massing-weights  weights/massing-vecset/vecset_v4_surf.pth  197.8
+danvisimhadri/sdfusion-massing-weights  outputs/part_layout_planner_v2/planner.pth  17.8
+danvisimhadri/sdfusion-massing-weights  outputs/recipe_param_diffusion_b6/denoiser.pth  2.8

@@ -15,7 +15,7 @@ composer outputs or corrupted pairs.
 
 ## Answer
 
-**Built:** `scripts/foundations/build_monolith_pairs.py` (TDD, 16 contract tests for the pure
+**Built:** `methods/detail_composition/build_monolith_pairs.py` (TDD, 16 contract tests for the pure
 seams — `coarse_resolution`, `low_pass_sdf`, `footprint_alignment_iou`, `validate_pair`, and reuse
 of ticket 04's `select_building_ids` leakage seam). No dataset is duplicated to disk: only
 `train_100`'s low-pass-derivable coarse input is a new artifact; the real target SDF already lives

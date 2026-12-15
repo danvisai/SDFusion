@@ -28,7 +28,7 @@ The report's one-off measurement marked a row when a footprint column contained 
 between the building's inferred base and that column's topmost solid voxel. That detects general
 non-height-field structure, but cannot tell an exterior opening from a sealed cavity.
 
-[`verify_buildingworld_voids.py`](../../../scripts/foundations/verify_buildingworld_voids.py) makes
+[`verify_buildingworld_voids.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/verify_buildingworld_voids.py) makes
 the check reproducible and imports the already-implemented, already-tested
 `hollow_shell_voxels()` from `prototype_voxel_editor.py` without changing it:
 
@@ -155,4 +155,4 @@ The production `real.h5` used here has 1,562,554 rows, matching
 artifact is
 [`results.json`](119-buildingworld-void-verification/results.json). Synthetic controls for a solid
 box, exterior-reachable passage, sealed cavity, and centered-frame base inference live in
-[`test_verify_buildingworld_voids.py`](../../../scripts/foundations/test_verify_buildingworld_voids.py).
+[`test_verify_buildingworld_voids.py`](https://github.com/danvisai/SDFusion/blob/940c047/scripts/foundations/test_verify_buildingworld_voids.py).

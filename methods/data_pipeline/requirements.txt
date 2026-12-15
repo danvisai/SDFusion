@@ -1,0 +1,13 @@
+# Data pipeline: third-party packages this folder imports, pinned to the project environment (Python 3.9)
+h5py==3.14.0
+matplotlib==3.9.4
+numpy==2.0.2
+omegaconf==2.3.0
+pillow==11.3.0
+pyproj==3.6.1
+scikit-image==0.24.0
+scipy==1.13.1
+shapely==2.0.6
+torch==2.8.0
+trimesh==4.12.2
+# not installable from PyPI, optional or vendored under external/: igl

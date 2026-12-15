@@ -1,0 +1,3 @@
+# repo  path-in-repo  size-MB   (python methods/fetch_weights.py footprint_diffusion)
+danvisimhadri/SDFUSION  massing-vecset/vqvae_release_res64.pth  105.4
+danvisimhadri/SDFUSION  massing-vecset/stage3a_lod2_deployed.pth  7686.2

@@ -34,4 +34,4 @@ hypotheses, not a completed comparative proof. This method is inactive and is *n
 Branch: `cleanup/finalize-transform-composition-2026-07-10`.
 
 ## Verify
-`bash verify.sh`. Some server tests need a live service and weights and report NO-TESTS under unittest.
+`./methods/run detail_composition --test`. Some server tests need a live service and weights and report NO-TESTS under unittest.
