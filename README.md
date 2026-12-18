@@ -34,9 +34,13 @@ You need Linux, Python 3.9, git, and a CUDA GPU for anything beyond the height-f
 ```bash
 git clone https://github.com/danvisai/SDFusion.git && cd SDFusion
 
-# 1. Environment (exact versions that produced the results)
+# 1. Environment (exact versions that produced the results; Python 3.9 only, newer Pythons cannot install these pins)
 python3.9 -m venv sdfusion
-./sdfusion/bin/pip install -r requirements-frozen.txt --extra-index-url https://download.pytorch.org/whl/cu126
+./sdfusion/bin/pip install -U pip "setuptools<81" wheel
+./sdfusion/bin/pip install torch==2.8.0+cu126 torchvision==0.23.0+cu126 numpy==2.0.2 --extra-index-url https://download.pytorch.org/whl/cu126
+#    torch goes first because pytorch3d and clip are built from source against it (needs nvcc, CUDA 12.6 toolkit;
+#    set TORCH_CUDA_ARCH_LIST to your GPU, e.g. 8.0 for an A100). Then everything else:
+./sdfusion/bin/pip install --no-build-isolation -r requirements-frozen.txt --extra-index-url https://download.pytorch.org/whl/cu126
 #    each method also lists just what it needs: methods/<name>/requirements.txt
 
 # 2. Weights: log in once, then fetch what a method needs (the weights repository is private)

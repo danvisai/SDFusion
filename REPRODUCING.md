@@ -35,11 +35,16 @@ cd SDFusion
 ## 2. Environment
 
 ⚠️ Until now this repo had **no dependency manifest**. `requirements-frozen.txt` is a literal freeze of
-the environment that produced every result here — 248 packages, exact versions.
+the environment that produced every result here — 249 packages, exact versions.
 
 ```bash
-python3.9 -m venv sdfusion                   # 3.9.23 is what was used
-./sdfusion/bin/python -m pip install -r requirements-frozen.txt
+python3.9 -m venv sdfusion                   # 3.9.23 is what was used; newer Pythons cannot install these pins
+./sdfusion/bin/pip install -U pip "setuptools<81" wheel
+./sdfusion/bin/pip install torch==2.8.0+cu126 torchvision==0.23.0+cu126 numpy==2.0.2 \
+    --extra-index-url https://download.pytorch.org/whl/cu126
+# pytorch3d and clip build from source against torch (nvcc, CUDA 12.6 toolkit; TORCH_CUDA_ARCH_LIST=8.0 for an A100)
+./sdfusion/bin/pip install --no-build-isolation -r requirements-frozen.txt \
+    --extra-index-url https://download.pytorch.org/whl/cu126
 ```
 
 Load-bearing versions, in case the freeze needs relaxing:
