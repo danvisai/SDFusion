@@ -79,3 +79,6 @@ __pycache__/
 # checkpoints. Both are rebuilt by `train_height_map_generator.py` from data/ and are not evidence.
 outputs/height_map_generator/
 .hf_download/
+
+# local agent configuration
+.claude/
